@@ -24,7 +24,8 @@ package org.springframework.data.falkordb.core;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +33,7 @@ import java.util.stream.Collectors;
 
 import org.apiguardian.api.API;
 
+import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.falkordb.core.query.FalkorDBQueryRewriter;
 import org.springframework.data.falkordb.core.query.RewrittenQuery;
@@ -101,7 +103,8 @@ public class FalkorDBTemplate implements FalkorDBOperations {
 		String primaryLabel = getPrimaryLabel(persistentEntity);
 
 		// Simple save implementation - would need to be enhanced with proper ID handling
-		Map<String, Object> properties = new HashMap<>();
+		// LinkedHashMap keeps the property declaration order of the entity
+		Map<String, Object> properties = new LinkedHashMap<>();
 		this.entityConverter.write(instance, properties);
 
 		// Generate Cypher for saving
@@ -110,7 +113,7 @@ public class FalkorDBTemplate implements FalkorDBOperations {
 		cypher.append(" ");
 
 		// Separate regular properties from interned properties
-		Map<String, Object> regularParams = new HashMap<>();
+		Map<String, Object> regularParams = new LinkedHashMap<>();
 		List<String> propertyAssignments = new ArrayList<>();
 		
 		for (Map.Entry<String, Object> entry : properties.entrySet()) {
@@ -227,10 +230,7 @@ public class FalkorDBTemplate implements FalkorDBOperations {
 
 		if (sort.isSorted()) {
 			cypher.append(" ORDER BY ");
-			String orderBy = sort.stream()
-				.map(order -> "n." + order.getProperty() + " " + order.getDirection().name())
-				.collect(Collectors.joining(", "));
-			cypher.append(orderBy);
+			cypher.append(CypherSupport.renderSortItems("n", sort));
 		}
 
 		return query(cypher.toString(), Collections.emptyMap(), clazz);
@@ -352,10 +352,21 @@ public class FalkorDBTemplate implements FalkorDBOperations {
 		RewrittenQuery rq = maybeRewrite(cypher, parameters, clazz);
 
 		return this.falkorDBClient.query(rq.getCypher(), rq.getParameters(), result -> {
-			for (FalkorDBClient.Record record : result.records()) {
-				return Optional.of(this.entityConverter.read(clazz, record));
+			Iterator<FalkorDBClient.Record> records = result.records().iterator();
+			if (!records.hasNext()) {
+				return Optional.empty();
 			}
-			return Optional.empty();
+			FalkorDBClient.Record first = records.next();
+			if (records.hasNext()) {
+				int actualSize = 1;
+				while (records.hasNext()) {
+					records.next();
+					actualSize++;
+				}
+				throw new IncorrectResultSizeDataAccessException(
+						"Expected at most one result but query returned " + actualSize, 1, actualSize);
+			}
+			return Optional.of(this.entityConverter.read(clazz, first));
 		});
 	}
 

@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.data.domain.Sort;
+import org.springframework.data.falkordb.core.CypherSupport;
 import org.springframework.data.falkordb.core.mapping.DefaultFalkorDBPersistentEntity;
 import org.springframework.data.falkordb.core.mapping.FalkorDBMappingContext;
 import org.springframework.data.repository.query.parser.Part;
@@ -133,18 +134,7 @@ public class DerivedCypherQueryGenerator {
 		// Add ORDER BY clause (only for regular SELECT queries, not for count/exists/delete)
 		if (sort.isSorted() && !this.partTree.isDelete() && !this.partTree.isCountProjection()
 				&& !this.partTree.isExistsProjection()) {
-			cypher.append(" ORDER BY ");
-			boolean first = true;
-			for (Sort.Order order : sort) {
-				if (!first) {
-					cypher.append(", ");
-				}
-				first = false;
-				cypher.append("n.")
-					.append(order.getProperty())
-					.append(" ")
-					.append(order.getDirection().name());
-			}
+			cypher.append(" ORDER BY ").append(CypherSupport.renderSortItems("n", sort));
 		}
 
 		// Add LIMIT clause for top/first queries
