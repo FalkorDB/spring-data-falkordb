@@ -13,13 +13,13 @@ only FalkorDB dependency needed in a Spring Boot application.
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-boot-starter-data-falkordb</artifactId>
-    <version>1.1.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 
 **Gradle:**
 ```gradle
-implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.1.0'
+implementation 'com.falkordb:spring-boot-starter-data-falkordb:2.0.0'
 ```
 
 ### 2. Configure Application Properties
@@ -69,9 +69,14 @@ spring.data.falkordb.database=${FALKORDB_DATABASE}
 ### 3. Create Entity
 
 ```java
+import org.springframework.data.annotation.Id;
+import org.springframework.data.falkordb.core.schema.GeneratedValue;
+import org.springframework.data.falkordb.core.schema.Node;
+import org.springframework.data.falkordb.core.schema.Relationship;
+
 @Node
 public class Person {
-    @Id
+    @Id @GeneratedValue
     private Long id;
     
     private String name;

@@ -29,9 +29,11 @@ Spring Data FalkorDB provides JPA-style object-graph mapping for [FalkorDB](http
 
 For Spring Boot 3.x applications, use the Spring Boot Starter for automatic configuration:
 
-Starting with `1.0.9`, the Spring Boot starter and core library are released together to Maven Central. Use the stable `1.x` line for Spring Boot 3.5 and Spring Data 3.5 rather than the historical `8.0.0-RC*` prereleases.
+Starting with `1.0.9`, the Spring Boot starter and core library are released together to Maven Central. Use the stable `2.x` line for Spring Boot 3.5 and Spring Data 3.5 rather than the historical `8.0.0-RC*` prereleases.
 
 > **Upgrading to 1.1.0:** `FalkorDBTemplate#queryForObject` now throws `IncorrectResultSizeDataAccessException` when a query returns more than one record. This also affects single-entity repository methods that use `queryForObject`. Single-result scalar and `Map` methods declared with `@Query` still use the first row. Sort properties passed via `Sort`/`Pageable` are now escaped as identifiers, so values such as `Sort.by("toLower(n.name)")` are treated as property names, not Cypher expressions.
+
+> **Upgrading to 2.0.0:** Assigned `@Id` properties are no longer populated from a returned node's internal graph ID or a separate `nodeId` column. For assigned IDs, return the actual property under its mapped name; for the graph ID, mark a `Long`/`long` property with both `@Id` and `@GeneratedValue`, and return the node or `id(n) AS nodeId`. When a query returns multiple nodes, entity mapping selects a unique match for the entity's primary label; if the intended node is ambiguous, alias it as `n` (for example, `RETURN u AS n, r, s`) or mapping fails with `MappingException`. Class-based DTO projections can now map returned nodes and node collections, including immutable constructor-based DTOs.
 
 #### Maven
 
@@ -39,7 +41,7 @@ Starting with `1.0.9`, the Spring Boot starter and core library are released tog
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-boot-starter-data-falkordb</artifactId>
-    <version>1.1.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 
@@ -47,7 +49,7 @@ Starting with `1.0.9`, the Spring Boot starter and core library are released tog
 
 ```gradle
 dependencies {
-    implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.1.0'
+    implementation 'com.falkordb:spring-boot-starter-data-falkordb:2.0.0'
 }
 ```
 
@@ -105,7 +107,7 @@ For non-Boot Spring applications, add the core library:
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-data-falkordb</artifactId>
-    <version>1.1.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 
@@ -113,7 +115,7 @@ For non-Boot Spring applications, add the core library:
 
 ```gradle
 dependencies {
-    implementation 'com.falkordb:spring-data-falkordb:1.1.0'
+    implementation 'com.falkordb:spring-data-falkordb:2.0.0'
 }
 ```
 
