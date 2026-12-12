@@ -75,6 +75,9 @@ POM, installation documentation, and sample version updates. The workflow
 signs and publishes the core library and starter at that version, then verifies
 the installation using Maven Central and an empty local Maven repository.
 
+A release rerun skips artifacts already on Maven Central and retries the
+remaining deployment and verification.
+
 A manual run validates release packaging without publishing.
 
 ## Manual Workflow Dispatch

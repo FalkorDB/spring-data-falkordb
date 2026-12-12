@@ -10,6 +10,10 @@ on:
         required: true
         default: '1.0.9'
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Release to Maven Central
@@ -70,9 +74,30 @@ jobs:
           -DgenerateBackupPoms=false
         ./mvnw -B -f spring-boot-starter-data-falkordb/pom.xml versions:set \
           -DnewVersion="$RELEASE_VERSION" -DgenerateBackupPoms=false
+
+    - name: Check published artifacts
+      if: github.event_name == 'release'
+      id: central
+      env:
+        RELEASE_VERSION: ${{ steps.get_version.outputs.VERSION }}
+      run: |
+        set -euo pipefail
+        check_artifact() {
+          local key="$1" artifact="$2" status
+          local url="https://repo.maven.apache.org/maven2/com/falkordb/$artifact/$RELEASE_VERSION/$artifact-$RELEASE_VERSION.pom"
+          status="$(curl --silent --show-error --head --output /dev/null --write-out '%{http_code}' \
+            --connect-timeout 10 --max-time 30 --retry 3 "$url")"
+          case "$status" in
+            200) echo "${key}_published=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "${key}_published=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unexpected HTTP $status checking $artifact on Maven Central" >&2; return 1 ;;
+          esac
+        }
+        check_artifact core spring-data-falkordb
+        check_artifact starter spring-boot-starter-data-falkordb
       
     - name: Import GPG key
-      if: github.event_name == 'release'
+      if: github.event_name == 'release' && (steps.central.outputs.core_published == 'false' || steps.central.outputs.starter_published == 'false')
       uses: crazy-max/ghaction-import-gpg@v6
       with:
         gpg_private_key: ${{ secrets.OSSH_GPG_SECRET_KEY }}
@@ -92,7 +117,7 @@ jobs:
         MAVEN_OPTS: -Xmx1024m
 
     - name: Build and deploy to Maven Central
-      if: github.event_name == 'release'
+      if: github.event_name == 'release' && steps.central.outputs.core_published == 'false'
       run: |
         ./mvnw --no-transfer-progress \
           --batch-mode \
@@ -103,7 +128,7 @@ jobs:
         MAVEN_GPG_PASSPHRASE: ${{ secrets.OSSH_GPG_SECRET_KEY_PASSWORD }}
 
     - name: Deploy Spring Boot starter to Maven Central
-      if: github.event_name == 'release'
+      if: github.event_name == 'release' && steps.central.outputs.starter_published == 'false'
       run: |
         ./mvnw --no-transfer-progress --batch-mode \
           -f spring-boot-starter-data-falkordb/pom.xml clean deploy -P release
