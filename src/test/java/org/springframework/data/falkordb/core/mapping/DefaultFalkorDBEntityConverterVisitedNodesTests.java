@@ -23,9 +23,12 @@ package org.springframework.data.falkordb.core.mapping;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.data.falkordb.core.FalkorDBClient;
@@ -89,6 +92,32 @@ class DefaultFalkorDBEntityConverterVisitedNodesTests {
 		assertThat(result.children).isEmpty();
 	}
 
+	@Test
+	void relatedNodeWithIdPropertyShouldUseInternalIdForNextHop() {
+		List<Object> sourceIds = new ArrayList<>();
+		FalkorDBClient client = new StubClient(parameters -> {
+			sourceIds.add(parameters.get("sourceId"));
+			if (sourceIds.size() > 1) {
+				return List.of();
+			}
+			Map<String, Object> related = new LinkedHashMap<>();
+			related.put("target", new PropertiesNode(Map.of("id", "property-id", "name", "b")));
+			related.put("targetId", 200L);
+			return List.of(record(related));
+		});
+		DefaultFalkorDBEntityConverter converterWithClient = new DefaultFalkorDBEntityConverter(
+				new DefaultFalkorDBMappingContext(), new EntityInstantiators(), client);
+		Map<String, Object> root = new LinkedHashMap<>();
+		root.put("n", node(100, "a"));
+		root.put("id", 100L);
+
+		LinkedNode result = converterWithClient.read(LinkedNode.class, record(root));
+
+		assertThat(result.next).isNotNull();
+		assertThat(result.next.id).isEqualTo("property-id");
+		assertThat(sourceIds).containsExactly(100L, 200L);
+	}
+
 	private static com.falkordb.graph_entities.Node node(long internalId, String name) {
 		com.falkordb.graph_entities.Node node = new com.falkordb.graph_entities.Node();
 		node.setId(internalId);
@@ -132,6 +161,95 @@ class DefaultFalkorDBEntityConverterVisitedNodesTests {
 			}
 
 		};
+	}
+
+	@Node("LinkedNode")
+	static class LinkedNode {
+
+		@Property("id")
+		String id;
+
+		@Property("name")
+		String name;
+
+		@Relationship(value = "NEXT", direction = Relationship.Direction.OUTGOING)
+		LinkedNode next;
+
+	}
+
+	/**
+	 * Node object exposing a plain property map, as some drivers do.
+	 */
+	public static class PropertiesNode {
+
+		private final Map<String, Object> properties;
+
+		PropertiesNode(Map<String, Object> properties) {
+			this.properties = properties;
+		}
+
+		public Map<String, Object> getProperties() {
+			return this.properties;
+		}
+
+	}
+
+	static class StubClient implements FalkorDBClient {
+
+		private final Function<Map<String, Object>, List<FalkorDBClient.Record>> responder;
+
+		StubClient(Function<Map<String, Object>, List<FalkorDBClient.Record>> responder) {
+			this.responder = responder;
+		}
+
+		@Override
+		public QueryResult query(String query) {
+			return query(query, Map.of());
+		}
+
+		@Override
+		public QueryResult query(String query, Map<String, Object> parameters) {
+			List<FalkorDBClient.Record> records = this.responder.apply(parameters);
+			return new QueryResult() {
+
+				@Override
+				public Iterable<FalkorDBClient.Record> records() {
+					return records;
+				}
+
+				@Override
+				public boolean hasRecords() {
+					return !records.isEmpty();
+				}
+
+				@Override
+				public QueryStatistics statistics() {
+					return null;
+				}
+
+			};
+		}
+
+		@Override
+		public <T> T query(String query, Function<QueryResult, T> resultMapper) {
+			return resultMapper.apply(query(query));
+		}
+
+		@Override
+		public <T> T query(String query, Map<String, Object> parameters, Function<QueryResult, T> resultMapper) {
+			return resultMapper.apply(query(query, parameters));
+		}
+
+		@Override
+		public CompletableFuture<QueryResult> queryAsync(String query) {
+			return CompletableFuture.completedFuture(query(query));
+		}
+
+		@Override
+		public CompletableFuture<QueryResult> queryAsync(String query, Map<String, Object> parameters) {
+			return CompletableFuture.completedFuture(query(query, parameters));
+		}
+
 	}
 
 	@Node("TreeNode")
