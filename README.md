@@ -31,7 +31,7 @@ For Spring Boot 3.x applications, use the Spring Boot Starter for automatic conf
 
 Starting with `1.0.9`, the Spring Boot starter and core library are released together to Maven Central. Use the stable `1.x` line for Spring Boot 3.5 and Spring Data 3.5 rather than the historical `8.0.0-RC*` prereleases.
 
-> **Upgrading to 1.1.0:** `FalkorDBTemplate#queryForObject` and single-result repository methods now throw `IncorrectResultSizeDataAccessException` when a query returns more than one record, instead of silently returning the first one. Sort properties passed via `Sort`/`Pageable` are now escaped as identifiers, so values such as `Sort.by("toLower(n.name)")` are treated as property names, not Cypher expressions.
+> **Upgrading to 1.1.0:** `FalkorDBTemplate#queryForObject` now throws `IncorrectResultSizeDataAccessException` when a query returns more than one record. This also affects single-entity repository methods that use `queryForObject`. Single-result scalar and `Map` methods declared with `@Query` still use the first row. Sort properties passed via `Sort`/`Pageable` are now escaped as identifiers, so values such as `Sort.by("toLower(n.name)")` are treated as property names, not Cypher expressions.
 
 #### Maven
 
