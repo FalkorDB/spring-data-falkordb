@@ -54,6 +54,27 @@ class DtoProjectionMappingTest {
 		assertThat(dto.field).extracting(f -> f.name).containsExactly("Backend", "JVM");
 	}
 
+	@Test
+	void shouldMapNestedDtoWithoutReusingTheOuterDtoAsTheReturnedNode() {
+		com.falkordb.graph_entities.Node parent = new com.falkordb.graph_entities.Node();
+		parent.setId(42L);
+		parent.addProperty("name", "parent");
+		DefaultFalkorDBEntityConverter converter = new DefaultFalkorDBEntityConverter(
+				new DefaultFalkorDBMappingContext(), new EntityInstantiators());
+
+		SkillSummary dto = converter.read(SkillSummary.class,
+				new MapBackedRecord(Map.of("name", "child", "parent", parent)));
+
+		assertThat(dto.name).isEqualTo("child");
+		assertThat(dto.parent).isNotSameAs(dto);
+		assertThat(dto.parent.name).isEqualTo("parent");
+	}
+
+	static class SkillSummary {
+		String name;
+		SkillSummary parent;
+	}
+
 	@Node("Skill")
 	static class Skill {
 		@Id

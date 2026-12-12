@@ -147,13 +147,14 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			final FalkorDBPersistentEntity<R> entity) {
 
 		Object node = findNodeObject(record, entity);
-		Long nodeId = getInternalNodeId(record, node);
+		Long nodeId = getInternalNodeId(record, node, entity.getIdProperty());
 		// Create parameter value provider for constructor parameters
 		ParameterValueProvider<FalkorDBPersistentProperty> parameterProvider = new FalkorDBParameterValueProvider(
 				record, entity, node, nodeId);
 
 		Map<List<Object>, Object> visited = this.entitiesInCurrentRead.get();
-		List<Object> visitKey = (visited != null && nodeId != null) ? List.of(entity.getType(), nodeId) : null;
+		List<Object> visitKey = (visited != null && nodeId != null && entity.isNodeEntity())
+				? List.of(entity.getType(), nodeId) : null;
 		if (visitKey != null && visited.containsKey(visitKey)) {
 			@SuppressWarnings("unchecked")
 			R alreadyRead = (R) visited.get(visitKey);
@@ -591,7 +592,15 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 				return safeRecordGet(record, propertyName);
 			}
 
-			// For regular properties, try to get from node object first
+			if (property.getOwner() instanceof FalkorDBPersistentEntity<?> owner && !owner.isNodeEntity()) {
+				for (String key : record.keys()) {
+					if (propertyName.equals(key)) {
+						return safeRecordGet(record, key);
+					}
+				}
+			}
+
+			// Use node properties for graph entities and projections of a whole node.
 			Object nodeValue = extractValueFromNodeObject(node, propertyName);
 			if (nodeValue != null) {
 				return nodeValue;
@@ -1400,20 +1409,27 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	}
 
 	/**
-	 * Returns the internal graph identity of the node a record represents. This
-	 * never falls back to an ordinary {@code id}
-	 * property, so distinct nodes sharing a property value are not conflated.
+	 * Returns the internal graph identity of the node a record represents.
 	 * @param record the record
 	 * @param node the selected node
+	 * @param idProperty entity ID metadata, if present
 	 * @return the internal node id, or {@literal null} if it cannot be determined
 	 */
-	private Long getInternalNodeId(FalkorDBClient.Record record, Object node) {
+	private Long getInternalNodeId(FalkorDBClient.Record record, Object node,
+			FalkorDBPersistentProperty idProperty) {
 		Object id = record instanceof SimpleRecord wrapped ? wrapped.internalId : extractInternalId(node);
 		if (id instanceof Number number) {
 			return number.longValue();
 		}
 		// Flattened projections without a node object may project id(n) AS nodeId
-		Object projectedId = record instanceof SimpleRecord ? null : safeRecordGet(record, "nodeId");
+		if (record instanceof SimpleRecord) {
+			return null;
+		}
+		Object projectedId = safeRecordGet(record, "nodeId");
+		if (projectedId == null && node == null && idProperty != null && idProperty.isInternalIdProperty()) {
+			// A generated ID has no stored "id" property to confuse with this legacy alias.
+			projectedId = safeRecordGet(record, "id");
+		}
 		return projectedId instanceof Number number ? number.longValue() : null;
 	}
 

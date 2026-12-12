@@ -609,7 +609,9 @@ multiple nodes, mapping uses the unique match for the entity's primary label.
 Use `AS n` to identify the intended node when there is no unique match. When
 returning only individual properties, use `id(n) AS nodeId` for the internal ID
 and return any application-assigned `@Id` property separately. Declare
-graph-generated `Long` IDs with both `@Id` and `@GeneratedValue`.
+graph-generated `Long` IDs with both `@Id` and `@GeneratedValue`. The legacy
+`id(n) AS id` alias still works for such IDs in flattened results, but prefer
+`nodeId` to distinguish graph identity from an assigned `id` property.
 
 ### Query Method Examples
 

@@ -118,6 +118,18 @@ class RelationshipLazyLoadingFromNodeIdTest {
 	}
 
 	@Test
+	void shouldAcceptLegacyIdAliasOnlyForAnExplicitlyGeneratedId() {
+		DefaultFalkorDBEntityConverter converter = new DefaultFalkorDBEntityConverter(
+				new DefaultFalkorDBMappingContext(), new EntityInstantiators());
+		FalkorDBClient.Record record = new MapBackedRecord(Map.of("id", 123, "nodeId", 456));
+
+		assertThat(converter.read(InternalEntity.class,
+				new MapBackedRecord(Map.of("id", 123))).id).isEqualTo(123L);
+		assertThat(converter.read(InternalEntity.class, record).id).isEqualTo(456L);
+		assertThat(converter.read(AssignedIdEntity.class, record).id).isEqualTo(123L);
+	}
+
+	@Test
 	void shouldNotPopulateAnAssignedNumericIdFromTheGraphIdentity() {
 		com.falkordb.graph_entities.Node node = new com.falkordb.graph_entities.Node();
 		node.setId(123L);
