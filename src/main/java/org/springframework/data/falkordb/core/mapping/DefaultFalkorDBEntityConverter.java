@@ -146,13 +146,14 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	private <R> R read(final TypeInformation<? extends R> type, final FalkorDBClient.Record record,
 			final FalkorDBPersistentEntity<R> entity) {
 
+		Object node = findNodeObject(record, entity);
+		Long nodeId = getInternalNodeId(record, node);
 		// Create parameter value provider for constructor parameters
 		ParameterValueProvider<FalkorDBPersistentProperty> parameterProvider = new FalkorDBParameterValueProvider(
-				record, entity);
+				record, entity, node, nodeId);
 
 		Map<List<Object>, Object> visited = this.entitiesInCurrentRead.get();
-		Long nodeId = (visited != null) ? getInternalNodeId(record) : null;
-		List<Object> visitKey = (nodeId != null) ? List.of(entity.getType(), nodeId) : null;
+		List<Object> visitKey = (visited != null && nodeId != null) ? List.of(entity.getType(), nodeId) : null;
 		if (visitKey != null && visited.containsKey(visitKey)) {
 			@SuppressWarnings("unchecked")
 			R alreadyRead = (R) visited.get(visitKey);
@@ -166,7 +167,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			visited.put(visitKey, instance);
 		}
 		try {
-			populateProperties(record, entity, instance);
+			populateProperties(record, entity, instance, node, nodeId);
 		}
 		catch (RuntimeException ex) {
 			// Don't let later references to this node reuse a partially populated instance
@@ -179,7 +180,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	}
 
 	private <R> void populateProperties(final FalkorDBClient.Record record, final FalkorDBPersistentEntity<R> entity,
-			final R instance) {
+			final R instance, Object node, Long nodeId) {
 		// Set properties on the created instance
 		PersistentPropertyAccessor<R> accessor = entity.getPropertyAccessor(instance);
 
@@ -194,7 +195,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 				Object relationshipValue = tryHydrateRelationshipFromRecord(record, property);
 				if (relationshipValue == null) {
 					// Fallback to lazy loading
-					relationshipValue = loadRelationship(record, property, entity);
+					relationshipValue = loadRelationship(nodeId, property);
 				}
 
 				if (relationshipValue != null) {
@@ -204,7 +205,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			}
 
 			// Get property value from record
-			Object value = getValueFromRecord(record, property);
+			Object value = getValueFromRecord(record, property, node, nodeId);
 			if (value != null) {
 				Object convertedValue = convertValueForProperty(value, property);
 				if (convertedValue != null) {
@@ -563,7 +564,8 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		return convertValueFromFalkorDB(value, targetType);
 	}
 
-	private Object getValueFromRecord(final FalkorDBClient.Record record, final FalkorDBPersistentProperty property) {
+	private Object getValueFromRecord(FalkorDBClient.Record record, FalkorDBPersistentProperty property, Object node,
+			Long nodeId) {
 		try {
 			String propertyName = property.getGraphPropertyName();
 
@@ -576,11 +578,11 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			if (property.isIdProperty()) {
 				if (property.isInternalIdProperty()) {
 					// Internal FalkorDB id (id(n))
-					return getInternalNodeId(record);
+					return nodeId;
 				}
 
 				// External/user-defined id stored as node property
-				Object nodeIdValue = extractValueFromNodeObject(record, propertyName);
+				Object nodeIdValue = extractValueFromNodeObject(node, propertyName);
 				if (nodeIdValue != null) {
 					return nodeIdValue;
 				}
@@ -590,7 +592,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			}
 
 			// For regular properties, try to get from node object first
-			Object nodeValue = extractValueFromNodeObject(record, propertyName);
+			Object nodeValue = extractValueFromNodeObject(node, propertyName);
 			if (nodeValue != null) {
 				return nodeValue;
 			}
@@ -605,15 +607,13 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	}
 
 	/**
-	 * Load a relationship property from the record. Executes Cypher queries to load
+	 * Load a relationship property for a source node. Executes Cypher queries to load
 	 * related entities based on relationship configuration.
-	 * @param record the FalkorDB record
+	 * @param sourceNodeId the internal identity of the source node
 	 * @param property the relationship property
-	 * @param entity the entity metadata
 	 * @return the loaded relationship value or null
 	 */
-	private Object loadRelationship(final FalkorDBClient.Record record, final FalkorDBPersistentProperty property,
-			final FalkorDBPersistentEntity<?> entity) {
+	private Object loadRelationship(Long sourceNodeId, FalkorDBPersistentProperty property) {
 		Relationship relationshipAnnotation = property.findAnnotation(Relationship.class);
 		if (relationshipAnnotation == null) {
 			return null;
@@ -628,8 +628,6 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			relationshipType = property.getName().toUpperCase();
 		}
 
-		// Get the source node ID from the current record
-		Long sourceNodeId = getInternalNodeId(record);
 		if (sourceNodeId == null) {
 			return null;
 		}
@@ -1372,15 +1370,19 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	/**
 	 * Extract property value from node object using reflection. This method is extracted
 	 * to reduce nested try depth.
-	 * @param record the FalkorDB record
+	 * @param nodeObj the selected node
 	 * @param propertyName the name of the property to extract
 	 * @return the extracted value, or null if not found
 	 */
-	private Object extractValueFromNodeObject(FalkorDBClient.Record record, String propertyName) {
+	private Object extractValueFromNodeObject(Object nodeObj, String propertyName) {
 		try {
-			Object nodeObj = findNodeObject(record);
 			if (nodeObj == null) {
 				return null;
+			}
+
+			if (nodeObj instanceof Node node) {
+				var property = node.getProperty(propertyName);
+				return property != null ? property.getValue() : null;
 			}
 
 			// Try getProperty method first
@@ -1402,11 +1404,11 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	 * never falls back to an ordinary {@code id}
 	 * property, so distinct nodes sharing a property value are not conflated.
 	 * @param record the record
+	 * @param node the selected node
 	 * @return the internal node id, or {@literal null} if it cannot be determined
 	 */
-	private Long getInternalNodeId(FalkorDBClient.Record record) {
-		Object id = record instanceof SimpleRecord wrapped ? wrapped.internalId
-				: extractInternalId(findNodeObject(record));
+	private Long getInternalNodeId(FalkorDBClient.Record record, Object node) {
+		Object id = record instanceof SimpleRecord wrapped ? wrapped.internalId : extractInternalId(node);
 		if (id instanceof Number number) {
 			return number.longValue();
 		}
@@ -1430,8 +1432,8 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		}
 	}
 
-	private Object findNodeObject(FalkorDBClient.Record record) {
-		if (record == null) {
+	private Object findNodeObject(FalkorDBClient.Record record, FalkorDBPersistentEntity<?> entity) {
+		if (record instanceof SimpleRecord) {
 			return null;
 		}
 		// Preferred alias used by repository queries
@@ -1440,26 +1442,46 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			return n;
 		}
 
-		// Prefer actual node objects over edges (both are GraphEntity-like in jfalkordb).
-		try {
-			for (String key : record.keys()) {
-				Object v = safeRecordGet(record, key);
-				if (isNodeEntity(v)) {
-					return v;
+		Node onlyNode = null;
+		Node matchingNode = null;
+		boolean multipleNodes = false;
+		boolean multipleMatches = false;
+		Object fallback = null;
+		for (String key : record.keys()) {
+			Object value = safeRecordGet(record, key);
+			if (value instanceof Node candidate) {
+				multipleNodes |= onlyNode != null && onlyNode.getId() != candidate.getId();
+				onlyNode = candidate;
+				if (entity.isNodeEntity() && hasLabel(candidate, entity.getPrimaryLabel())) {
+					multipleMatches |= matchingNode != null && matchingNode.getId() != candidate.getId();
+					matchingNode = candidate;
 				}
 			}
-			// Fallback to first graph-entity-like object (keeps support for custom stubs in tests)
-			for (String key : record.keys()) {
-				Object v = safeRecordGet(record, key);
-				if (isNodeLike(v) && !isEdgeEntity(v)) {
-					return v;
-				}
+			else if (fallback == null && isNodeLike(value) && !isEdgeEntity(value)) {
+				fallback = value;
 			}
 		}
-		catch (Exception ignored) {
+		if (!multipleNodes) {
+			return onlyNode != null ? onlyNode : fallback;
+		}
+		if (!entity.isNodeEntity()) {
+			// A DTO can legitimately contain several named nodes and has no root node.
 			return null;
 		}
-		return null;
+		if (matchingNode != null && !multipleMatches) {
+			return matchingNode;
+		}
+		throw new MappingException("Cannot identify the node for " + entity.getType().getName()
+				+ " in a multi-node result; return the intended node AS n");
+	}
+
+	private boolean hasLabel(Node node, String label) {
+		for (int i = 0; i < node.getNumberOfLabels(); i++) {
+			if (label.equals(node.getLabel(i))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private Object safeRecordGet(FalkorDBClient.Record record, String key) {
@@ -1547,13 +1569,14 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	private class FalkorDBParameterValueProvider
 			extends PersistentEntityParameterValueProvider<FalkorDBPersistentProperty> {
 
-		FalkorDBParameterValueProvider(FalkorDBClient.Record record, FalkorDBPersistentEntity<?> entity) {
+		FalkorDBParameterValueProvider(FalkorDBClient.Record record, FalkorDBPersistentEntity<?> entity, Object node,
+				Long nodeId) {
 			super(entity,
 					new org.springframework.data.mapping.model.PropertyValueProvider<FalkorDBPersistentProperty>() {
 						@Override
 						public <T> T getPropertyValue(FalkorDBPersistentProperty property) {
 							Object value = property.isRelationship() ? safeRecordGet(record, property.getGraphPropertyName())
-									: convertValueForProperty(getValueFromRecord(record, property), property);
+									: convertValueForProperty(getValueFromRecord(record, property, node, nodeId), property);
 							@SuppressWarnings("unchecked")
 							T cast = (T) value;
 							return cast;

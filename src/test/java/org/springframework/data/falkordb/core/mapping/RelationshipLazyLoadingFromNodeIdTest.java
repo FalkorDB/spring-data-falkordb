@@ -7,6 +7,7 @@
 package org.springframework.data.falkordb.core.mapping;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -22,6 +23,7 @@ import org.springframework.data.falkordb.core.schema.Id;
 import org.springframework.data.falkordb.core.schema.Node;
 import org.springframework.data.falkordb.core.schema.Relationship;
 import org.springframework.data.mapping.model.EntityInstantiators;
+import org.springframework.data.mapping.MappingException;
 
 import com.falkordb.graph_entities.Edge;
 
@@ -29,9 +31,10 @@ class RelationshipLazyLoadingFromNodeIdTest {
 
 	@Test
 	void shouldLoadRelationshipWhenNodeIdIsOnlyAvailableOnReturnedNodeObject() {
-		// Arrange: source user node returned as part of `RETURN u, r, s`
+		// The source user node is returned after the edge and the other node.
 		com.falkordb.graph_entities.Node userNode = new com.falkordb.graph_entities.Node();
 		userNode.setId(100L);
+		userNode.addLabel("User");
 		userNode.addProperty("email", "john.doe@example.com");
 
 		Edge rel = new Edge();
@@ -41,13 +44,14 @@ class RelationshipLazyLoadingFromNodeIdTest {
 
 		com.falkordb.graph_entities.Node skillNode = new com.falkordb.graph_entities.Node();
 		skillNode.setId(200L);
+		skillNode.addLabel("Skill");
 		skillNode.addProperty("name", "Java");
 
 		// Put the relationship first to ensure we don't accidentally treat edges as nodes.
 		LinkedHashMap<String, Object> row = new LinkedHashMap<>();
 		row.put("r", rel);
-		row.put("u", userNode);
 		row.put("s", skillNode);
+		row.put("u", userNode);
 		FalkorDBClient.Record record = new MapBackedRecord(row);
 
 		CapturingClient client = new CapturingClient(new MapBackedRecord(Map.of(
@@ -72,6 +76,26 @@ class RelationshipLazyLoadingFromNodeIdTest {
 		assertThat(user.skills).isNotNull();
 		assertThat(user.skills).hasSize(1);
 		assertThat(user.skills.get(0).name).isEqualTo("Java");
+	}
+
+	@Test
+	void shouldRequireAnExplicitAliasWhenMultipleNodesMatchTheEntityLabel() {
+		com.falkordb.graph_entities.Node first = new com.falkordb.graph_entities.Node();
+		first.setId(11L);
+		first.addLabel("User");
+		first.addProperty("email", "first@example.com");
+		com.falkordb.graph_entities.Node second = new com.falkordb.graph_entities.Node();
+		second.setId(12L);
+		second.addLabel("User");
+		second.addProperty("email", "second@example.com");
+		DefaultFalkorDBEntityConverter converter = new DefaultFalkorDBEntityConverter(
+				new DefaultFalkorDBMappingContext(), new EntityInstantiators());
+
+		assertThatThrownBy(() -> converter.read(User.class, new MapBackedRecord(Map.of("a", first, "b", second))))
+			.isInstanceOf(MappingException.class)
+			.hasMessageContaining("AS n");
+		assertThat(converter.read(User.class, new MapBackedRecord(Map.of("a", first, "n", second))).email)
+			.isEqualTo("second@example.com");
 	}
 
 	@Test
