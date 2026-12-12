@@ -118,6 +118,23 @@ class DefaultFalkorDBEntityConverterVisitedNodesTests {
 		assertThat(sourceIds).containsExactly(100L, 200L);
 	}
 
+	@Test
+	void collectedNodeWithIdPropertyShouldUseInternalIdForNextHop() {
+		List<Object> sourceIds = new ArrayList<>();
+		FalkorDBClient client = new StubClient(parameters -> {
+			sourceIds.add(parameters.get("sourceId"));
+			return List.of();
+		});
+		DefaultFalkorDBEntityConverter converterWithClient = new DefaultFalkorDBEntityConverter(
+				new DefaultFalkorDBMappingContext(), new EntityInstantiators(), client);
+		com.falkordb.graph_entities.Node child = node(11, "child");
+		child.addProperty("id", "property-id");
+
+		converterWithClient.read(TreeNode.class, record(node(10, "parent"), List.of(child)));
+
+		assertThat(sourceIds).containsExactly(11L);
+	}
+
 	private static com.falkordb.graph_entities.Node node(long internalId, String name) {
 		com.falkordb.graph_entities.Node node = new com.falkordb.graph_entities.Node();
 		node.setId(internalId);

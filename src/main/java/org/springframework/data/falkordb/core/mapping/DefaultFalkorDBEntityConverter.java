@@ -849,9 +849,9 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	 * @return the node ID, or null if unable to extract
 	 */
 	private Object getNodeIdFromRecord(FalkorDBClient.Record record) {
-		if (record instanceof SimpleRecord && ((SimpleRecord) record).nodeId != null) {
+		if (record instanceof SimpleRecord && ((SimpleRecord) record).internalId != null) {
 			// Wrapped related nodes carry their internal id; their "id" is an ordinary property
-			return ((SimpleRecord) record).nodeId;
+			return ((SimpleRecord) record).internalId;
 		}
 		try {
 			// Try to get explicit ID field first
