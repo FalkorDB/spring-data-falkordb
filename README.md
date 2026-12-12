@@ -33,13 +33,15 @@ Starting with `1.0.9`, the Spring Boot starter and core library are released tog
 
 > **Upgrading to 1.1.0:** `FalkorDBTemplate#queryForObject` now throws `IncorrectResultSizeDataAccessException` when a query returns more than one record. This also affects single-entity repository methods that use `queryForObject`. Single-result scalar and `Map` methods declared with `@Query` still use the first row. Sort properties passed via `Sort`/`Pageable` are now escaped as identifiers, so values such as `Sort.by("toLower(n.name)")` are treated as property names, not Cypher expressions.
 
+> **Upgrading to 1.2.0:** A bug fix changes how returned nodes are mapped to entities: assigned `@Id` properties are no longer populated from a returned node's internal graph ID or a separate `nodeId` column. For assigned IDs, return the actual property under its mapped name; for the graph ID, mark a `Long`/`long` property with both `@Id` and `@GeneratedValue`, and return the node or `id(n) AS nodeId`. When a query returns multiple nodes, entity mapping uses the node returned as `n` before checking labels. If no node is returned as `n`, mapping requires a unique match for the entity's primary label; otherwise it throws `MappingException`. Alias the intended node explicitly if needed (for example, `RETURN u AS n, r, s`). Class-based DTO projections can now map returned nodes and node collections, including immutable constructor-based DTOs.
+
 #### Maven
 
 ```xml
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-boot-starter-data-falkordb</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
@@ -47,7 +49,7 @@ Starting with `1.0.9`, the Spring Boot starter and core library are released tog
 
 ```gradle
 dependencies {
-    implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.1.0'
+    implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.2.0'
 }
 ```
 
@@ -105,7 +107,7 @@ For non-Boot Spring applications, add the core library:
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-data-falkordb</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
@@ -113,7 +115,7 @@ For non-Boot Spring applications, add the core library:
 
 ```gradle
 dependencies {
-    implementation 'com.falkordb:spring-data-falkordb:1.1.0'
+    implementation 'com.falkordb:spring-data-falkordb:1.2.0'
 }
 ```
 
