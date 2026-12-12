@@ -69,6 +69,8 @@ spring.data.falkordb.database=${FALKORDB_DATABASE}
 ### 3. Create Entity
 
 ```java
+import java.util.List;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.falkordb.core.schema.GeneratedValue;
 import org.springframework.data.falkordb.core.schema.Node;
