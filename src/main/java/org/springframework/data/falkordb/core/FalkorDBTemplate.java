@@ -328,11 +328,17 @@ public class FalkorDBTemplate implements FalkorDBOperations {
 
 	@Override
 	public <T> List<T> query(String cypher, Map<String, Object> parameters, Class<T> clazz) {
+		return query(cypher, parameters, clazz, clazz);
+	}
+
+	@Override
+	public <T> List<T> query(String cypher, Map<String, Object> parameters, Class<T> clazz, Class<?> domainType) {
 		Assert.hasText(cypher, "Cypher query must not be null or empty");
 		Assert.notNull(parameters, "Parameters must not be null");
 		Assert.notNull(clazz, "Class must not be null");
+		Assert.notNull(domainType, "Domain type must not be null");
 
-		RewrittenQuery rq = maybeRewrite(cypher, parameters, clazz);
+		RewrittenQuery rq = maybeRewrite(cypher, parameters, domainType);
 
 		return this.falkorDBClient.query(rq.getCypher(), rq.getParameters(), result -> {
 			List<T> entities = new ArrayList<>();
@@ -345,11 +351,18 @@ public class FalkorDBTemplate implements FalkorDBOperations {
 
 	@Override
 	public <T> Optional<T> queryForObject(String cypher, Map<String, Object> parameters, Class<T> clazz) {
+		return queryForObject(cypher, parameters, clazz, clazz);
+	}
+
+	@Override
+	public <T> Optional<T> queryForObject(String cypher, Map<String, Object> parameters, Class<T> clazz,
+			Class<?> domainType) {
 		Assert.hasText(cypher, "Cypher query must not be null or empty");
 		Assert.notNull(parameters, "Parameters must not be null");
 		Assert.notNull(clazz, "Class must not be null");
+		Assert.notNull(domainType, "Domain type must not be null");
 
-		RewrittenQuery rq = maybeRewrite(cypher, parameters, clazz);
+		RewrittenQuery rq = maybeRewrite(cypher, parameters, domainType);
 
 		return this.falkorDBClient.query(rq.getCypher(), rq.getParameters(), result -> {
 			Iterator<FalkorDBClient.Record> records = result.records().iterator();

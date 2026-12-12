@@ -142,6 +142,20 @@ public interface FalkorDBOperations {
 	<T> List<T> query(String cypher, java.util.Map<String, Object> parameters, Class<T> clazz);
 
 	/**
+	 * Executes a query with separate result and query-policy domain types.
+	 * @param clazz the result type used for mapping
+	 * @param domainType the repository domain type used for query rewriting
+	 * @throws UnsupportedOperationException if the implementation does not support projections
+	 */
+	default <T> List<T> query(String cypher, java.util.Map<String, Object> parameters, Class<T> clazz,
+			Class<?> domainType) {
+		if (clazz != domainType) {
+			throw new UnsupportedOperationException("Querying with a separate projection type is not supported");
+		}
+		return query(cypher, parameters, clazz);
+	}
+
+	/**
 	 * Executes a custom Cypher query returning a single result.
 	 * @param <T> the type of the result
 	 * @param cypher the Cypher query
@@ -152,6 +166,20 @@ public interface FalkorDBOperations {
 	 * returned more than one record
 	 */
 	<T> Optional<T> queryForObject(String cypher, java.util.Map<String, Object> parameters, Class<T> clazz);
+
+	/**
+	 * Executes a single-result query with separate result and query-policy domain types.
+	 * @param clazz the result type used for mapping
+	 * @param domainType the repository domain type used for query rewriting
+	 * @throws UnsupportedOperationException if the implementation does not support projections
+	 */
+	default <T> Optional<T> queryForObject(String cypher, java.util.Map<String, Object> parameters, Class<T> clazz,
+			Class<?> domainType) {
+		if (clazz != domainType) {
+			throw new UnsupportedOperationException("Querying with a separate projection type is not supported");
+		}
+		return queryForObject(cypher, parameters, clazz);
+	}
 
 	/**
 	 * Executes a custom Cypher query with a result mapper function.

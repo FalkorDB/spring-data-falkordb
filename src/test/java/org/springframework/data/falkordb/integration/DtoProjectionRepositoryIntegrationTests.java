@@ -6,6 +6,7 @@ package org.springframework.data.falkordb.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -22,6 +23,7 @@ import org.springframework.data.falkordb.core.FalkorDBTemplate;
 import org.springframework.data.falkordb.core.mapping.DefaultFalkorDBEntityConverter;
 import org.springframework.data.falkordb.core.mapping.DefaultFalkorDBMappingContext;
 import org.springframework.data.falkordb.core.mapping.FalkorDBMappingContext;
+import org.springframework.data.falkordb.core.query.RewrittenQuery;
 import org.springframework.data.falkordb.core.schema.Id;
 import org.springframework.data.falkordb.core.schema.Node;
 import org.springframework.data.falkordb.repository.FalkorDBRepository;
@@ -39,6 +41,7 @@ class DtoProjectionRepositoryIntegrationTests {
 	private AnnotationConfigApplicationContext context;
 	private FalkorDBTemplate template;
 	private SkillProjectionRepository repository;
+	private QueryDomains queryDomains;
 
 	@BeforeEach
 	@Timeout(30)
@@ -46,6 +49,7 @@ class DtoProjectionRepositoryIntegrationTests {
 		context = new AnnotationConfigApplicationContext(TestConfig.class);
 		template = context.getBean(FalkorDBTemplate.class);
 		repository = context.getBean(SkillProjectionRepository.class);
+		queryDomains = context.getBean(QueryDomains.class);
 
 		// Clean slate
 		template.query("MATCH (n) DETACH DELETE n", Collections.emptyMap(), r -> null);
@@ -78,18 +82,25 @@ class DtoProjectionRepositoryIntegrationTests {
 
 		assertThat(results).hasSize(1);
 		SkillField dto = results.get(0);
-		assertThat(dto.getSkill()).isNotNull();
-		assertThat(dto.getSkill().getName()).isEqualTo("Java");
-		assertThat(dto.getFields()).extracting(Field::getName).containsExactlyInAnyOrder("Backend", "JVM");
+		assertThat(dto.skill().getName()).isEqualTo("Java");
+		assertThat(dto.fields()).extracting(Field::getName).containsExactlyInAnyOrder("Backend", "JVM");
+		assertThat(queryDomains.types).containsExactly(Skill.class);
 	}
 
 	@Test
 	void shouldMapSingleClassBasedDtoProjectionFromCustomQuery() {
 		SkillField dto = repository.findSkillWithFields("Java");
 
-		assertThat(dto.getSkill().getName()).isEqualTo("Java");
-		assertThat(dto.getFields()).extracting(Field::getName).containsExactlyInAnyOrder("Backend", "JVM");
+		assertThat(dto.skill().getName()).isEqualTo("Java");
+		assertThat(dto.fields()).extracting(Field::getName).containsExactlyInAnyOrder("Backend", "JVM");
 		assertThat(repository.findSkillWithFields("missing")).isNull();
+		assertThat(queryDomains.types).containsExactly(Skill.class, Skill.class);
+	}
+
+	@Test
+	void shouldRewriteDerivedProjectionUsingTheRepositoryDomainType() {
+		assertThat(repository.findByName("Java")).containsExactly(new SkillName("Java"));
+		assertThat(queryDomains.types).containsExactly(Skill.class);
 	}
 
 	interface SkillProjectionRepository extends FalkorDBRepository<Skill, String> {
@@ -107,6 +118,8 @@ class DtoProjectionRepositoryIntegrationTests {
 			RETURN s AS skill, collect(f) AS fields
 		""")
 		SkillField findSkillWithFields(@Param("name") String name);
+
+		List<SkillName> findByName(String name);
 	}
 
 	@Node("Skill")
@@ -138,25 +151,14 @@ class DtoProjectionRepositoryIntegrationTests {
 		}
 	}
 
-	static class SkillField {
-		private Skill skill;
-		private List<Field> fields;
+	record SkillField(Skill skill, List<Field> fields) {
+	}
 
-		public Skill getSkill() {
-			return skill;
-		}
+	record SkillName(String name) {
+	}
 
-		public void setSkill(Skill skill) {
-			this.skill = skill;
-		}
-
-		public List<Field> getFields() {
-			return fields;
-		}
-
-		public void setFields(List<Field> fields) {
-			this.fields = fields;
-		}
+	static class QueryDomains {
+		private final List<Class<?>> types = new ArrayList<>();
 	}
 
 	@Configuration
@@ -180,11 +182,22 @@ class DtoProjectionRepositoryIntegrationTests {
 		}
 
 		@Bean
-		public FalkorDBTemplate falkorDBTemplate(FalkorDBClient client, FalkorDBMappingContext mappingContext) {
+		public QueryDomains queryDomains() {
+			return new QueryDomains();
+		}
+
+		@Bean
+		public FalkorDBTemplate falkorDBTemplate(FalkorDBClient client, FalkorDBMappingContext mappingContext,
+				QueryDomains queryDomains) {
 			EntityInstantiators instantiators = new EntityInstantiators();
 			DefaultFalkorDBEntityConverter converter = new DefaultFalkorDBEntityConverter(mappingContext,
 					instantiators, client);
-			return new FalkorDBTemplate(client, mappingContext, converter);
+			return new FalkorDBTemplate(client, mappingContext, converter, (cypher, parameters, domainType) -> {
+				if (domainType != null) {
+					queryDomains.types.add(domainType);
+				}
+				return RewrittenQuery.of(cypher, parameters);
+			});
 		}
 	}
 }

@@ -80,6 +80,7 @@ public class StringBasedFalkorDBQuery implements RepositoryQuery {
 		Class<?> returnType = returnedType.getReturnedType();
 
 		Class<?> typeToRead = queryMethod.getTypeToRead();
+		Class<?> domainType = returnedType.getDomainType();
 
 		if (queryMethod.isCountQuery()) {
 			// For count queries, execute the query and return the count
@@ -100,7 +101,7 @@ public class StringBasedFalkorDBQuery implements RepositoryQuery {
 			else {
 				// For entity collections, use normal entity mapping.
 				// For DTO projections (class-based), read the result as the DTO type directly.
-				return processor.processResult(operations.query(query, parameterMap, typeToRead));
+				return processor.processResult(operations.query(query, parameterMap, typeToRead, domainType));
 			}
 		}
 
@@ -117,7 +118,7 @@ public class StringBasedFalkorDBQuery implements RepositoryQuery {
 		else {
 			// For entity types, use normal entity mapping.
 			// For DTO projections (class-based), read the result as the DTO type directly.
-			Optional<?> result = operations.queryForObject(query, parameterMap, typeToRead);
+			Optional<?> result = operations.queryForObject(query, parameterMap, typeToRead, domainType);
 			return processor.processResult(result.orElse(null));
 		}
 	}

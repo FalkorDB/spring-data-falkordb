@@ -99,6 +99,7 @@ public class DerivedFalkorDBQuery implements RepositoryQuery {
 
 		ResultProcessor processor = queryMethod.getResultProcessor();
 		Class<?> typeToRead = queryMethod.getTypeToRead();
+		Class<?> domainType = queryMethod.getRepositoryDomainType();
 
 		// Handle delete queries
 		if (partTree.isDelete()) {
@@ -124,12 +125,12 @@ public class DerivedFalkorDBQuery implements RepositoryQuery {
 		// Handle collection queries
 		if (queryMethod.isCollectionQuery()) {
 			return processor.processResult(
-					operations.query(cypherQuery.getQuery(), cypherQuery.getParameters(), typeToRead));
+					operations.query(cypherQuery.getQuery(), cypherQuery.getParameters(), typeToRead, domainType));
 		}
 
 		// Single result query
 		Optional<?> result = operations.queryForObject(cypherQuery.getQuery(), cypherQuery.getParameters(),
-				typeToRead);
+				typeToRead, domainType);
 		return processor.processResult(result.orElse(null));
 	}
 

@@ -77,6 +77,10 @@ public class FalkorDBQueryMethod extends QueryMethod {
 		return returnedType.isProjecting() && !type.isInterface() ? type : returnedType.getDomainType();
 	}
 
+	Class<?> getRepositoryDomainType() {
+		return getResultProcessor().getReturnedType().getDomainType();
+	}
+
 	/**
 	 * Returns whether the method has an annotated query.
 	 * @return {@literal true} if the method has a {@link Query} annotation.

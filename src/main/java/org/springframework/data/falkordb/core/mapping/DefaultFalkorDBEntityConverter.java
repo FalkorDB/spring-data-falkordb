@@ -148,7 +148,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 
 		// Create parameter value provider for constructor parameters
 		ParameterValueProvider<FalkorDBPersistentProperty> parameterProvider = new FalkorDBParameterValueProvider(
-				record, (DefaultFalkorDBPersistentEntity<?>) entity);
+				record, entity);
 
 		Map<List<Object>, Object> visited = this.entitiesInCurrentRead.get();
 		Long nodeId = (visited != null) ? getInternalNodeId(record) : null;
@@ -1544,33 +1544,21 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	/**
 	 * Parameter value provider for FalkorDB records.
 	 */
-	private static class FalkorDBParameterValueProvider
+	private class FalkorDBParameterValueProvider
 			extends PersistentEntityParameterValueProvider<FalkorDBPersistentProperty> {
 
-		private final FalkorDBClient.Record record;
-
-		FalkorDBParameterValueProvider(FalkorDBClient.Record record, DefaultFalkorDBPersistentEntity<?> entity) {
+		FalkorDBParameterValueProvider(FalkorDBClient.Record record, FalkorDBPersistentEntity<?> entity) {
 			super(entity,
 					new org.springframework.data.mapping.model.PropertyValueProvider<FalkorDBPersistentProperty>() {
 						@Override
 						public <T> T getPropertyValue(FalkorDBPersistentProperty property) {
-							Object v = getValueFromRecord(record, property);
+							Object value = property.isRelationship() ? safeRecordGet(record, property.getGraphPropertyName())
+									: convertValueForProperty(getValueFromRecord(record, property), property);
 							@SuppressWarnings("unchecked")
-							T cast = (T) v;
+							T cast = (T) value;
 							return cast;
 						}
 					}, null);
-			this.record = record;
-		}
-
-		private static Object getValueFromRecord(FalkorDBClient.Record record, FalkorDBPersistentProperty property) {
-			try {
-				String propertyName = property.getGraphPropertyName();
-				return record.get(propertyName);
-			}
-			catch (Exception ex) {
-				return null;
-			}
 		}
 
 	}
