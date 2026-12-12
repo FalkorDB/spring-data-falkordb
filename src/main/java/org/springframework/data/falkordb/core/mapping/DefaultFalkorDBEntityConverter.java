@@ -160,8 +160,21 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		if (visitKey != null) {
 			visited.put(visitKey, instance);
 		}
+		try {
+			populateProperties(record, entity, instance);
+		}
+		catch (RuntimeException ex) {
+			// Don't let later references to this node reuse a partially populated instance
+			if (visitKey != null) {
+				visited.remove(visitKey);
+			}
+			throw ex;
+		}
+		return instance;
+	}
 
-
+	private <R> void populateProperties(final FalkorDBClient.Record record, final FalkorDBPersistentEntity<R> entity,
+			final R instance) {
 		// Set properties on the created instance
 		PersistentPropertyAccessor<R> accessor = entity.getPropertyAccessor(instance);
 
@@ -193,8 +206,6 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 				accessor.setProperty(property, convertedValue);
 			}
 		});
-
-		return instance;
 	}
 
 	private Object tryHydrateRelationshipFromRecord(FalkorDBClient.Record record, FalkorDBPersistentProperty property) {
@@ -1352,7 +1363,12 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		if (record instanceof SimpleRecord) {
 			return ((SimpleRecord) record).internalId;
 		}
-		return extractInternalId(findNodeObject(record));
+		Object nodeObj = findNodeObject(record);
+		if (nodeObj != null) {
+			return extractInternalId(nodeObj);
+		}
+		// Flattened projections without a node object may project id(n) AS nodeId
+		return safeRecordGet(record, "nodeId");
 	}
 
 	private Object extractInternalId(Object nodeObj) {

@@ -66,6 +66,29 @@ class DefaultFalkorDBEntityConverterVisitedNodesTests {
 		assertThat(result.children).singleElement().isSameAs(result);
 	}
 
+	@Test
+	void flattenedProjectionShouldUseExplicitNodeIdAlias() {
+		Map<String, Object> data = new LinkedHashMap<>();
+		data.put("nodeId", 10L);
+		data.put("name", "root");
+		data.put("children", List.of(node(10, "root")));
+
+		TreeNode result = this.converter.read(TreeNode.class, record(data));
+
+		assertThat(result.children).singleElement().isSameAs(result);
+	}
+
+	@Test
+	void nodeThatFailedToConvertShouldNotBeReusedLater() {
+		com.falkordb.graph_entities.Node parent = node(10, "parent");
+		com.falkordb.graph_entities.Node broken = node(11, "broken");
+		broken.addProperty("age", "not a number");
+
+		TreeNode result = this.converter.read(TreeNode.class, record(parent, List.of(broken, broken)));
+
+		assertThat(result.children).isEmpty();
+	}
+
 	private static com.falkordb.graph_entities.Node node(long internalId, String name) {
 		com.falkordb.graph_entities.Node node = new com.falkordb.graph_entities.Node();
 		node.setId(internalId);
@@ -77,6 +100,10 @@ class DefaultFalkorDBEntityConverterVisitedNodesTests {
 		Map<String, Object> data = new LinkedHashMap<>();
 		data.put("n", node);
 		data.put("children", children);
+		return record(data);
+	}
+
+	private static FalkorDBClient.Record record(Map<String, Object> data) {
 		return new FalkorDBClient.Record() {
 
 			@Override
@@ -112,6 +139,9 @@ class DefaultFalkorDBEntityConverterVisitedNodesTests {
 
 		@Property("name")
 		String name;
+
+		@Property("age")
+		Integer age;
 
 		@Relationship(value = "CHILD", direction = Relationship.Direction.OUTGOING)
 		List<TreeNode> children;
