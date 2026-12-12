@@ -68,6 +68,31 @@ spring:
       database: social
 ```
 
+#### Authenticated connection
+
+If your FalkorDB endpoint requires authentication (ACL username + password), include credentials in the URI:
+
+```properties
+spring.data.falkordb.uri=falkordb://username:password@localhost:6379
+spring.data.falkordb.database=social
+```
+
+You can also use the `redis://` scheme:
+
+```properties
+spring.data.falkordb.uri=redis://username:password@localhost:6379
+spring.data.falkordb.database=social
+```
+
+Percent-encode special characters in the credentials (for example, `@` as `%40` and `/` as `%2F`). Use an ACL username without `:`: the starter treats the first colon as the separator even if it was percent-encoded.
+
+Do not hardcode real credentials in `application.properties` or commit them to source control. Supply the connection URI through an environment variable or your secrets manager:
+
+```properties
+spring.data.falkordb.uri=${FALKORDB_URI}
+spring.data.falkordb.database=${FALKORDB_DATABASE}
+```
+
 With the starter, all beans are auto-configured, and you can start using repositories immediately!
 
 ### Standalone Spring (Manual Configuration)
