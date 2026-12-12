@@ -8,6 +8,7 @@ This document provides a quick reference for the GitHub Actions workflows in thi
 |----------|------|----------|---------|
 | Build & Test | `build.yml` | PR, Push to main/release | Validate code changes |
 | Publish to Maven | `publish.yml` | Push to main/release, Manual | Deploy SNAPSHOT artifacts |
+| Release | `release.yml` | Published GitHub release, Manual | Deploy release artifacts to Maven Central; manual runs build without publishing |
 | CodeQL | `codeql.yml` | PR, Push, Schedule | Security analysis |
 | Project Management | `project.yml` | Issues, PR events | Automate issue tracking |
 
@@ -21,9 +22,9 @@ This document provides a quick reference for the GitHub Actions workflows in thi
 1. Checks out code
 2. Sets up Java 17 (Temurin)
 3. Starts FalkorDB service (port 6379)
-4. Runs Maven build with tests and checkstyle
-5. Uploads test results
-6. Publishes test report
+4. Builds and tests the core library and Spring Boot starter
+5. Runs the Spring Boot installation smoke test using the locally built artifacts
+6. Uploads test results and publishes the test report
 
 ### Environment
 - **Java**: 17
@@ -49,7 +50,7 @@ Modify `build.yml` to:
 1. Checks out code
 2. Sets up Java 17 (Temurin)
 3. Starts FalkorDB service for tests
-4. Builds and deploys to Maven repository
+4. Builds and deploys the core library and starter at the same `-SNAPSHOT` version
 5. Uploads build artifacts
 
 ### Environment
@@ -58,14 +59,26 @@ Modify `build.yml` to:
 - **FalkorDB**: Latest (Docker service)
 
 ### Required Secrets
-- `ARTIFACTORY_USERNAME` - Maven repository username
-- `ARTIFACTORY_PASSWORD` - Maven repository password/token
+- `CENTRAL_USERNAME` and `CENTRAL_TOKEN` - Sonatype Central Portal credentials
+- Snapshot publishing must be enabled for the `com.falkordb` namespace
 
 ### Configuration
 Modify `publish.yml` to:
-- Change deployment target: Update `settings.xml` in project root
+- Change deployment target: Update `<snapshotRepository>` in both POMs
 - Adjust artifact retention: Change `retention-days` in Upload Artifacts step
 - Customize Maven goals: Edit `run` in "Build and Deploy" step
+
+## Release Workflow
+
+Publish a GitHub release tagged `v<version>` from `main` after merging matching
+POM, installation documentation, and sample version updates. The workflow
+signs and publishes the core library and starter at that version, then verifies
+the installation using Maven Central and an empty local Maven repository.
+
+A release rerun skips artifacts already on Maven Central and retries the
+remaining deployment and verification.
+
+A manual run validates release packaging without publishing.
 
 ## Manual Workflow Dispatch
 
@@ -104,7 +117,7 @@ View workflow status at:
 
 **Problem**: Authentication error deploying to Maven repository
 - **Cause**: Missing or incorrect secrets
-- **Solution**: Verify `ARTIFACTORY_USERNAME` and `ARTIFACTORY_PASSWORD` secrets in repository settings
+- **Solution**: Verify `CENTRAL_USERNAME` and `CENTRAL_TOKEN` secrets in repository settings
 
 **Problem**: "Version already exists" error
 - **Cause**: Trying to publish non-SNAPSHOT version
@@ -133,6 +146,7 @@ All workflow files are in `.github/workflows/`:
 .github/workflows/
 ├── build.yml       # Build & Test
 ├── publish.yml     # Publish to Maven
+├── release.yml     # Release to Maven Central
 ├── codeql.yml      # CodeQL security scan
 └── project.yml     # Project management
 ```

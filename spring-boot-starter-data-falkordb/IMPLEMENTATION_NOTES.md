@@ -111,7 +111,7 @@ October 28, 2025
 
 ### 5. Spring Boot 3.x Compatibility
 - Uses `AutoConfiguration.imports` file (not `spring.factories`)
-- Compatible with Spring Boot 3.x and Spring Data 4.0.0-RC1
+- Targets Spring Boot 3.5 and Spring Data 3.5
 - Follows modern Spring Boot starter patterns
 
 ## Usage Example
@@ -122,7 +122,7 @@ October 28, 2025
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-boot-starter-data-falkordb</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.9</version>
 </dependency>
 ```
 
@@ -205,17 +205,9 @@ public class PersonService {
 ## Verification Commands
 
 ```bash
-# Build core module
-cd /Users/shaharbiron/Documents/GitHub/spring-data-falkordb
-mvn clean install -DskipTests
-
-# Build starter module
-cd spring-boot-starter-data-falkordb
-mvn clean install -DskipTests
-
-# Verify artifacts
-ls -la ~/.m2/repository/com/falkordb/spring-data-falkordb/1.0.0-SNAPSHOT/
-ls -la ~/.m2/repository/com/falkordb/spring-boot-starter-data-falkordb/1.0.0-SNAPSHOT/
+# From the repository root, build and install both artifacts locally.
+./mvnw clean install -DskipTests
+./mvnw -f spring-boot-starter-data-falkordb/pom.xml clean install -DskipTests
 ```
 
 ## Status
@@ -228,7 +220,5 @@ All components are:
 - ✅ Installed to local Maven repository
 - ✅ Documented in README files
 
-Next steps:
-1. Create sample application to demonstrate usage
-2. Add integration tests for auto-configuration
-3. Consider publishing to Maven Central
+See the [installation sample](../examples/spring-boot) for an end-to-end check of
+starter auto-configuration.
