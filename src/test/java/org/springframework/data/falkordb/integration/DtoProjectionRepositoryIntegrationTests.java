@@ -12,6 +12,7 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,17 +28,20 @@ import org.springframework.data.falkordb.repository.FalkorDBRepository;
 import org.springframework.data.falkordb.repository.config.EnableFalkorDBRepositories;
 import org.springframework.data.falkordb.repository.query.Query;
 import org.springframework.data.mapping.model.EntityInstantiators;
+import org.springframework.data.repository.query.Param;
 
 import com.falkordb.Driver;
 import com.falkordb.impl.api.DriverImpl;
 
-class DtoProjectionRepositoryIntegrationTest {
+@Timeout(30)
+class DtoProjectionRepositoryIntegrationTests {
 
 	private AnnotationConfigApplicationContext context;
 	private FalkorDBTemplate template;
 	private SkillProjectionRepository repository;
 
 	@BeforeEach
+	@Timeout(30)
 	void setUp() {
 		context = new AnnotationConfigApplicationContext(TestConfig.class);
 		template = context.getBean(FalkorDBTemplate.class);
@@ -54,9 +58,12 @@ class DtoProjectionRepositoryIntegrationTest {
 	}
 
 	@AfterEach
+	@Timeout(30)
 	void tearDown() {
 		try {
-			template.query("MATCH (n) DETACH DELETE n", Collections.emptyMap(), r -> null);
+			if (template != null) {
+				template.query("MATCH (n) DETACH DELETE n", Collections.emptyMap(), r -> null);
+			}
 		}
 		finally {
 			if (context != null) {
@@ -73,7 +80,16 @@ class DtoProjectionRepositoryIntegrationTest {
 		SkillField dto = results.get(0);
 		assertThat(dto.getSkill()).isNotNull();
 		assertThat(dto.getSkill().getName()).isEqualTo("Java");
-		assertThat(dto.getField()).extracting(Field::getName).containsExactlyInAnyOrder("Backend", "JVM");
+		assertThat(dto.getFields()).extracting(Field::getName).containsExactlyInAnyOrder("Backend", "JVM");
+	}
+
+	@Test
+	void shouldMapSingleClassBasedDtoProjectionFromCustomQuery() {
+		SkillField dto = repository.findSkillWithFields("Java");
+
+		assertThat(dto.getSkill().getName()).isEqualTo("Java");
+		assertThat(dto.getFields()).extracting(Field::getName).containsExactlyInAnyOrder("Backend", "JVM");
+		assertThat(repository.findSkillWithFields("missing")).isNull();
 	}
 
 	interface SkillProjectionRepository extends FalkorDBRepository<Skill, String> {
@@ -81,13 +97,21 @@ class DtoProjectionRepositoryIntegrationTest {
 		@Query("""
 			MATCH (s:Skill)
 			OPTIONAL MATCH (s)-[:IS_PART_OF]->(f:Field)
-			RETURN s AS skill, collect(f) AS field
+			RETURN s AS skill, collect(f) AS fields
 		""")
 		List<SkillField> findSkillsWithFields();
+
+		@Query("""
+			MATCH (s:Skill {name: $name})
+			OPTIONAL MATCH (s)-[:IS_PART_OF]->(f:Field)
+			RETURN s AS skill, collect(f) AS fields
+		""")
+		SkillField findSkillWithFields(@Param("name") String name);
 	}
 
 	@Node("Skill")
 	static class Skill {
+		// These fixture names are assigned natural keys, not generated graph IDs.
 		@Id
 		private String name;
 
@@ -116,7 +140,7 @@ class DtoProjectionRepositoryIntegrationTest {
 
 	static class SkillField {
 		private Skill skill;
-		private List<Field> field;
+		private List<Field> fields;
 
 		public Skill getSkill() {
 			return skill;
@@ -126,12 +150,12 @@ class DtoProjectionRepositoryIntegrationTest {
 			this.skill = skill;
 		}
 
-		public List<Field> getField() {
-			return field;
+		public List<Field> getFields() {
+			return fields;
 		}
 
-		public void setField(List<Field> field) {
-			this.field = field;
+		public void setFields(List<Field> fields) {
+			this.fields = fields;
 		}
 	}
 
@@ -141,7 +165,8 @@ class DtoProjectionRepositoryIntegrationTest {
 
 		@Bean
 		public Driver falkorDBDriver() {
-			return new DriverImpl("localhost", 6379);
+			return new DriverImpl(System.getProperty("falkordb.test.host", "localhost"),
+					Integer.getInteger("falkordb.test.port", 6379));
 		}
 
 		@Bean

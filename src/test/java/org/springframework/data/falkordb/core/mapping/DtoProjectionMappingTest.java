@@ -25,12 +25,15 @@ class DtoProjectionMappingTest {
 	@Test
 	void shouldMapDtoWithNestedEntityAndCollectedEntities() {
 		com.falkordb.graph_entities.Node skillNode = new com.falkordb.graph_entities.Node();
+		skillNode.setId(0L);
 		skillNode.addProperty("name", "Java");
 
 		com.falkordb.graph_entities.Node field1 = new com.falkordb.graph_entities.Node();
+		field1.setId(1L);
 		field1.addProperty("name", "Backend");
 
 		com.falkordb.graph_entities.Node field2 = new com.falkordb.graph_entities.Node();
+		field2.setId(2L);
 		field2.addProperty("name", "JVM");
 
 		LinkedHashMap<String, Object> row = new LinkedHashMap<>();

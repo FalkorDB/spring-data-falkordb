@@ -30,7 +30,6 @@ import org.springframework.data.falkordb.core.FalkorDBOperations;
 import org.springframework.data.falkordb.core.mapping.DefaultFalkorDBPersistentEntity;
 import org.springframework.data.repository.query.RepositoryQuery;
 import org.springframework.data.repository.query.ResultProcessor;
-import org.springframework.data.repository.query.ReturnedType;
 import org.springframework.data.repository.query.parser.PartTree;
 
 /**
@@ -99,10 +98,7 @@ public class DerivedFalkorDBQuery implements RepositoryQuery {
 		CypherQuery cypherQuery = queryGenerator.createQuery(sort, queryParameters);
 
 		ResultProcessor processor = queryMethod.getResultProcessor();
-		ReturnedType returnedType = processor.getReturnedType();
-		Class<?> returnType = returnedType.getReturnedType();
-		boolean isClassBasedProjection = returnedType.isProjecting() && !returnType.isInterface();
-		Class<?> typeToRead = isClassBasedProjection ? returnType : returnedType.getDomainType();
+		Class<?> typeToRead = queryMethod.getTypeToRead();
 
 		// Handle delete queries
 		if (partTree.isDelete()) {
@@ -128,12 +124,12 @@ public class DerivedFalkorDBQuery implements RepositoryQuery {
 		// Handle collection queries
 		if (queryMethod.isCollectionQuery()) {
 			return processor.processResult(
-					operations.query(cypherQuery.getQuery(), cypherQuery.getParameters(), (Class) typeToRead));
+					operations.query(cypherQuery.getQuery(), cypherQuery.getParameters(), typeToRead));
 		}
 
 		// Single result query
 		Optional<?> result = operations.queryForObject(cypherQuery.getQuery(), cypherQuery.getParameters(),
-				(Class) typeToRead);
+				typeToRead);
 		return processor.processResult(result.orElse(null));
 	}
 

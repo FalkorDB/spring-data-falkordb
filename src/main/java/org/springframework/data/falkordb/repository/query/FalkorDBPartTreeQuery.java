@@ -94,14 +94,12 @@ public class FalkorDBPartTreeQuery implements RepositoryQuery {
 		CypherQuery cypherQuery = queryCreator.createQuery(sort, values);
 
 		// Execute the generated query
-		var returnedType = this.queryMethod.getResultProcessor().getReturnedType();
-		Class<?> returnType = returnedType.getReturnedType();
-		boolean isClassBasedProjection = returnedType.isProjecting() && !returnType.isInterface();
-		Class<?> typeToRead = isClassBasedProjection ? returnType : returnedType.getDomainType();
+		Class<?> typeToRead = this.queryMethod.getTypeToRead();
 
 		if (this.partTree.isDelete()) {
 			// Handle delete queries
-			this.operations.query(cypherQuery.getQuery(), cypherQuery.getParameters(), returnedType.getDomainType());
+			Class<?> domainType = this.queryMethod.getResultProcessor().getReturnedType().getDomainType();
+			this.operations.query(cypherQuery.getQuery(), cypherQuery.getParameters(), domainType);
 			return null;
 		}
 		else if (this.partTree.isCountProjection()) {
@@ -117,11 +115,11 @@ public class FalkorDBPartTreeQuery implements RepositoryQuery {
 		}
 		else if (this.queryMethod.isCollectionQuery()) {
 			// Handle collection returns (findBy...)
-			return this.operations.query(cypherQuery.getQuery(), cypherQuery.getParameters(), (Class) typeToRead);
+			return this.operations.query(cypherQuery.getQuery(), cypherQuery.getParameters(), typeToRead);
 		}
 		else {
 			// Handle single entity returns (findOneBy...)
-			return this.operations.queryForObject(cypherQuery.getQuery(), cypherQuery.getParameters(), (Class) typeToRead)
+			return this.operations.queryForObject(cypherQuery.getQuery(), cypherQuery.getParameters(), typeToRead)
 				.orElse(null);
 		}
 	}

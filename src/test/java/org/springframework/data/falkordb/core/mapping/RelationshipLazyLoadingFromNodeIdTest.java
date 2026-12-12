@@ -65,7 +65,7 @@ class RelationshipLazyLoadingFromNodeIdTest {
 		// Assert: relationship loaded via lazy relationship query using internal id extracted from node object
 		assertThat(client.lastQuery).contains("[:HAS_SKILL]");
 		assertThat(client.lastParameters).isNotNull();
-		assertThat(client.lastParameters.get("sourceId")).isEqualTo(100);
+		assertThat(client.lastParameters.get("sourceId")).isEqualTo(100L);
 
 		assertThat(user).isNotNull();
 		assertThat(user.email).isEqualTo("john.doe@example.com");
@@ -91,6 +91,25 @@ class RelationshipLazyLoadingFromNodeIdTest {
 		assertThat(entity).isNotNull();
 		assertThat(entity.id).isEqualTo(123L);
 		assertThat(entity.name).isEqualTo("n1");
+	}
+
+	@Test
+	void shouldNotPopulateAnAssignedNumericIdFromTheGraphIdentity() {
+		com.falkordb.graph_entities.Node node = new com.falkordb.graph_entities.Node();
+		node.setId(123L);
+		FalkorDBClient.Record record = new MapBackedRecord(Map.of("n", node, "nodeId", 123L));
+		DefaultFalkorDBEntityConverter converter = new DefaultFalkorDBEntityConverter(
+				new DefaultFalkorDBMappingContext(), new EntityInstantiators());
+
+		assertThat(converter.read(AssignedIdEntity.class, record).id).isNull();
+		node.addProperty("id", 456L);
+		assertThat(converter.read(AssignedIdEntity.class, record).id).isEqualTo(456L);
+	}
+
+	@Node
+	static class AssignedIdEntity {
+		@Id
+		Long id;
 	}
 
 	@Node("User")
@@ -186,7 +205,7 @@ class RelationshipLazyLoadingFromNodeIdTest {
 
 		@Override
 		public Object get(int index) {
-			return null;
+			throw new UnsupportedOperationException("Only named columns are supported by this record");
 		}
 
 		@Override

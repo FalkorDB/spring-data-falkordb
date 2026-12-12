@@ -28,6 +28,7 @@ import org.springframework.data.falkordb.core.mapping.FalkorDBMappingContext;
 import org.springframework.data.projection.ProjectionFactory;
 import org.springframework.data.repository.core.RepositoryMetadata;
 import org.springframework.data.repository.query.QueryMethod;
+import org.springframework.data.repository.query.ReturnedType;
 import org.springframework.util.StringUtils;
 
 /**
@@ -68,6 +69,12 @@ public class FalkorDBQueryMethod extends QueryMethod {
 	 */
 	public FalkorDBMappingContext getMappingContext() {
 		return this.mappingContext;
+	}
+
+	Class<?> getTypeToRead() {
+		ReturnedType returnedType = getResultProcessor().getReturnedType();
+		Class<?> type = returnedType.getReturnedType();
+		return returnedType.isProjecting() && !type.isInterface() ? type : returnedType.getDomainType();
 	}
 
 	/**

@@ -28,15 +28,15 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.CollectionFactory;
 import org.springframework.data.falkordb.core.FalkorDBClient;
 import org.springframework.data.falkordb.core.schema.Relationship;
+import org.springframework.data.mapping.MappingException;
 import org.springframework.data.mapping.PersistentPropertyAccessor;
 import org.springframework.data.mapping.model.EntityInstantiator;
 import org.springframework.data.mapping.model.EntityInstantiators;
@@ -44,6 +44,9 @@ import org.springframework.data.mapping.model.ParameterValueProvider;
 import org.springframework.data.mapping.model.PersistentEntityParameterValueProvider;
 import org.springframework.data.util.TypeInformation;
 import org.springframework.util.Assert;
+
+import com.falkordb.graph_entities.Edge;
+import com.falkordb.graph_entities.Node;
 
 /**
  * Default implementation of {@link FalkorDBEntityConverter}.
@@ -148,7 +151,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 				record, (DefaultFalkorDBPersistentEntity<?>) entity);
 
 		Map<List<Object>, Object> visited = this.entitiesInCurrentRead.get();
-		Object nodeId = (visited != null) ? getInternalNodeId(record) : null;
+		Long nodeId = (visited != null) ? getInternalNodeId(record) : null;
 		List<Object> visitKey = (nodeId != null) ? List.of(entity.getType(), nodeId) : null;
 		if (visitKey != null && visited.containsKey(visitKey)) {
 			@SuppressWarnings("unchecked")
@@ -235,8 +238,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 				for (Object item : (Collection<?>) value) {
 					if (item instanceof FalkorDBClient.Record) {
 						// Collection of records (e.g. when query returns nested rows)
-						relatedEntities.add(readWithoutRelationshipLoading((Class) targetType,
-								(FalkorDBClient.Record) item));
+						relatedEntities.add(read(targetType, (FalkorDBClient.Record) item));
 					}
 					else if (isNodeEntity(item) || (isNodeLike(item) && !isEdgeEntity(item))) {
 						// Collection of raw node objects (e.g. collect(s) where s is a node)
@@ -251,7 +253,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		}
 		else {
 			if (value instanceof FalkorDBClient.Record) {
-				return readWithoutRelationshipLoading((Class) targetType, (FalkorDBClient.Record) value);
+				return read(targetType, (FalkorDBClient.Record) value);
 			}
 		}
 
@@ -535,7 +537,6 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		return convertSingleValue(value, targetType);
 	}
 
-	@SuppressWarnings("unchecked")
 	private Object convertSingleValue(Object value, Class<?> targetType) {
 		if (value == null) {
 			return null;
@@ -547,15 +548,16 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 
 		// Record -> entity (nested result mapping)
 		if (value instanceof FalkorDBClient.Record) {
-			return readWithoutRelationshipLoading((Class) targetType, (FalkorDBClient.Record) value);
+			return read(targetType, (FalkorDBClient.Record) value);
 		}
 
 		// Node object -> entity (projection mapping)
 		if (isNodeEntity(value) || (isNodeLike(value) && !isEdgeEntity(value))) {
 			Object entity = readFromNodeObject(value, targetType);
-			if (entity != null) {
-				return entity;
+			if (entity == null) {
+				throw new MappingException("Cannot map returned node to " + targetType.getName());
 			}
+			return entity;
 		}
 
 		return convertValueFromFalkorDB(value, targetType);
@@ -570,11 +572,11 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			// Important distinction:
 			// - External/user-defined IDs live as node properties (e.g. @Id String email)
 			// - Internal IDs (id(n)) are not node properties and must be obtained via
-			//   explicit projections (nodeId/id) or via the node object's internal id.
+			//   the node object or an explicit nodeId projection.
 			if (property.isIdProperty()) {
 				if (property.isInternalIdProperty()) {
 					// Internal FalkorDB id (id(n))
-					return getNodeIdFromRecord(record);
+					return getInternalNodeId(record);
 				}
 
 				// External/user-defined id stored as node property
@@ -584,19 +586,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 				}
 
 				// Fallback: allow explicitly returned id column (e.g. RETURN n.id AS id)
-				Object direct = safeRecordGet(record, propertyName);
-				if (direct != null) {
-					return direct;
-				}
-
-				// Compatibility: numeric @Id properties (Long/Integer) are often used to represent
-				// the internal node id even without @GeneratedValue.
-				if (isNumericType(property.getType())) {
-					Object internal = getNodeIdFromRecord(record);
-					if (internal != null) {
-						return internal;
-					}
-				}
+				return safeRecordGet(record, propertyName);
 			}
 
 			// For regular properties, try to get from node object first
@@ -639,7 +629,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		}
 
 		// Get the source node ID from the current record
-		Object sourceNodeId = getNodeIdFromRecord(record);
+		Long sourceNodeId = getInternalNodeId(record);
 		if (sourceNodeId == null) {
 			return null;
 		}
@@ -932,16 +922,6 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	}
 
 	/**
-	 * Extract node ID from a record.
-	 * @param record the FalkorDB record
-	 * @return the node ID, or null if unable to extract
-	 */
-	private Object getNodeIdFromRecord(FalkorDBClient.Record record) {
-		Object id = getInternalNodeId(record);
-		return id instanceof Number number ? number.longValue() : null;
-	}
-
-	/**
 	 * Determine the target type for a relationship property.
 	 * @param property the relationship property
 	 * @return the target type class
@@ -967,37 +947,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	}
 
 	private Collection<Object> createRelationshipCollection(FalkorDBPersistentProperty property) {
-		Class<?> propertyType = property.getType();
-
-		// Default to list semantics.
-		if (Set.class.isAssignableFrom(propertyType)) {
-			return new LinkedHashSet<>();
-		}
-		if (List.class.isAssignableFrom(propertyType)) {
-			return new ArrayList<>();
-		}
-
-		// Try to instantiate concrete collection types.
-		if (!propertyType.isInterface() && Collection.class.isAssignableFrom(propertyType)) {
-			try {
-				return (Collection<Object>) propertyType.getDeclaredConstructor().newInstance();
-			}
-			catch (Exception ignored) {
-				return new ArrayList<>();
-			}
-		}
-
-		return new ArrayList<>();
-	}
-
-	private boolean isNumericType(Class<?> type) {
-		if (type == null) {
-			return false;
-		}
-		if (type.isPrimitive()) {
-			return type == int.class || type == long.class || type == short.class || type == byte.class;
-		}
-		return Number.class.isAssignableFrom(type);
+		return CollectionFactory.createCollection(property.getType(), property.getComponentType(), 0);
 	}
 
 	/**
@@ -1101,7 +1051,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	 * @param property the property being loaded
 	 * @return the list of loaded entities
 	 */
-	private Object loadRelationshipCollection(String cypher, Map<String, Object> parameters, Class<?> targetType,
+	private Collection<Object> loadRelationshipCollection(String cypher, Map<String, Object> parameters, Class<?> targetType,
 			FalkorDBPersistentProperty property) {
 		if (this.falkorDBClient == null) {
 			return createRelationshipCollection(property); // No client available for relationship loading
@@ -1121,7 +1071,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			});
 		}
 		catch (Exception ex) {
-			// Log error and return empty collection for failed relationship loading
+			logger.warn("Failed to load relationship {}", property.getName(), ex);
 			return createRelationshipCollection(property);
 		}
 	}
@@ -1148,7 +1098,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			// Strategy 1: Try to get target node directly
 			Object targetNode = record.get("target");
 			if (targetNode instanceof FalkorDBClient.Record) {
-				return readWithoutRelationshipLoading((Class) targetType, (FalkorDBClient.Record) targetNode);
+				return read(targetType, (FalkorDBClient.Record) targetNode);
 			}
 
 			// Strategy 2: Try to create a record-like structure from available data
@@ -1201,7 +1151,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		try {
 			// If the node object has properties, extract them
 			Map<String, Object> properties = extractPropertiesFromNode(nodeObj);
-			if (properties != null && !properties.isEmpty()) {
+			if (properties != null) {
 				// Create a record from the properties
 				SimpleRecord record = new SimpleRecord(properties);
 				record.internalId = extractInternalId(nodeObj);
@@ -1220,6 +1170,13 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	 * @return map of properties, or null if extraction fails
 	 */
 	private Map<String, Object> extractPropertiesFromNode(Object nodeObj) {
+		if (nodeObj instanceof Node node) {
+			Map<String, Object> properties = new HashMap<>();
+			for (String name : node.getEntityPropertyNames()) {
+				properties.put(name, node.getProperty(name).getValue());
+			}
+			return properties;
+		}
 		if (nodeObj == null) {
 			return null;
 		}
@@ -1282,9 +1239,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		private final Object nodeId;
 
 		/**
-		 * Internal graph identity of the wrapped node, used only to detect already
-		 * visited nodes. Kept separate from {@link #nodeId} so that exposing it does not
-		 * change which records trigger relationship loading.
+		 * Internal graph identity of the wrapped node, separate from its properties.
 		 */
 		private Object internalId;
 
@@ -1443,25 +1398,27 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	}
 
 	/**
-	 * Returns the internal graph identity of the node a record represents. Unlike
-	 * {@link #getNodeIdFromRecord}, this never falls back to an ordinary {@code id}
+	 * Returns the internal graph identity of the node a record represents. This
+	 * never falls back to an ordinary {@code id}
 	 * property, so distinct nodes sharing a property value are not conflated.
 	 * @param record the record
 	 * @return the internal node id, or {@literal null} if it cannot be determined
 	 */
-	private Object getInternalNodeId(FalkorDBClient.Record record) {
-		if (record instanceof SimpleRecord) {
-			return ((SimpleRecord) record).internalId;
-		}
-		Object nodeObj = findNodeObject(record);
-		if (nodeObj != null) {
-			return extractInternalId(nodeObj);
+	private Long getInternalNodeId(FalkorDBClient.Record record) {
+		Object id = record instanceof SimpleRecord wrapped ? wrapped.internalId
+				: extractInternalId(findNodeObject(record));
+		if (id instanceof Number number) {
+			return number.longValue();
 		}
 		// Flattened projections without a node object may project id(n) AS nodeId
-		return safeRecordGet(record, "nodeId");
+		Object projectedId = record instanceof SimpleRecord ? null : safeRecordGet(record, "nodeId");
+		return projectedId instanceof Number number ? number.longValue() : null;
 	}
 
 	private Object extractInternalId(Object nodeObj) {
+		if (nodeObj instanceof Node node) {
+			return node.getId();
+		}
 		if (nodeObj == null) {
 			return null;
 		}
@@ -1479,7 +1436,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		}
 		// Preferred alias used by repository queries
 		Object n = safeRecordGet(record, "n");
-		if (n != null) {
+		if (isNodeEntity(n) || (isNodeLike(n) && !isEdgeEntity(n))) {
 			return n;
 		}
 
@@ -1536,34 +1493,11 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	}
 
 	private boolean isNodeEntity(Object value) {
-		if (value == null) {
-			return false;
-		}
-		Class<?> type = value.getClass();
-		try {
-			type.getMethod("getNumberOfLabels");
-			type.getMethod("getLabel", int.class);
-			return true;
-		}
-		catch (NoSuchMethodException ignored) {
-			return false;
-		}
+		return value instanceof Node;
 	}
 
 	private boolean isEdgeEntity(Object value) {
-		if (value == null) {
-			return false;
-		}
-		Class<?> type = value.getClass();
-		try {
-			type.getMethod("getRelationshipType");
-			type.getMethod("getSource");
-			type.getMethod("getDestination");
-			return true;
-		}
-		catch (NoSuchMethodException ignored) {
-			return false;
-		}
+		return value instanceof Edge;
 	}
 
 	private Object tryGetPropertyMethod(Object nodeObj, String propertyName) {

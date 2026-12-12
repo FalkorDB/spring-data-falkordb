@@ -599,6 +599,16 @@ public interface PersonRepository extends FalkorDBRepository<Person, Long> {
 }
 ```
 
+Custom queries can return a class-based DTO. Alias each returned column to the
+matching DTO property; for example, `RETURN s AS skill, collect(f) AS fields`
+maps a node to `skill` and a collection of nodes to `fields`.
+
+When mapping an entity from a custom query, returning the node itself lets
+FalkorDB resolve its internal ID for relationship loading. If you return only
+individual properties, use `id(n) AS nodeId` for the internal ID and return any
+application-assigned `@Id` property separately. Declare graph-generated `Long`
+IDs with both `@Id` and `@GeneratedValue`.
+
 ### Query Method Examples
 
 ```java
