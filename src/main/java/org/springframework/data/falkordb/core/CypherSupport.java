@@ -30,7 +30,7 @@ import org.springframework.util.Assert;
 /**
  * Helpers for safely rendering user supplied fragments into Cypher statements.
  *
- * @author FalkorDB
+ * @author FalkorDB (adapted from Spring Data Neo4j sort expression handling)
  * @since 1.0
  */
 public final class CypherSupport {

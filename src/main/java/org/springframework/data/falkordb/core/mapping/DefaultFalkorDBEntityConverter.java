@@ -146,8 +146,8 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 				record, (DefaultFalkorDBPersistentEntity<?>) entity);
 
 		Map<List<Object>, Object> visited = this.entitiesInCurrentRead.get();
-		Object nodeId = getNodeIdFromRecord(record);
-		List<Object> visitKey = (visited != null && nodeId != null) ? List.of(entity.getType(), nodeId) : null;
+		Object nodeId = (visited != null) ? getInternalNodeId(record) : null;
+		List<Object> visitKey = (nodeId != null) ? List.of(entity.getType(), nodeId) : null;
 		if (visitKey != null && visited.containsKey(visitKey)) {
 			@SuppressWarnings("unchecked")
 			R alreadyRead = (R) visited.get(visitKey);
@@ -1079,6 +1079,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			if (properties != null && !properties.isEmpty()) {
 				// Create a record from the properties
 				SimpleRecord record = new SimpleRecord(properties);
+				record.internalId = extractInternalId(nodeObj);
 				return read(targetType, record);
 			}
 			return null;
@@ -1155,6 +1156,13 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		private final Map<String, Object> data;
 		private final Object nodeId;
 
+		/**
+		 * Internal graph identity of the wrapped node, used only to detect already
+		 * visited nodes. Kept separate from {@link #nodeId} so that exposing it does not
+		 * change which records trigger relationship loading.
+		 */
+		private Object internalId;
+
 		SimpleRecord(Map<String, Object> properties) {
 			this.data = properties;
 			this.nodeId = null;
@@ -1163,6 +1171,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		SimpleRecord(Object nodeObj, Object nodeId) {
 			this.data = new HashMap<>();
 			this.nodeId = nodeId;
+			this.internalId = nodeId;
 			// Try to extract properties from node object
 			try {
 				java.lang.reflect.Method getPropertiesMethod = nodeObj.getClass().getMethod("getProperties");
@@ -1326,6 +1335,32 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 
 			// Try getProperties method as fallback
 			return tryGetPropertiesMethod(nodeObj, propertyName);
+		}
+		catch (Exception ex) {
+			return null;
+		}
+	}
+
+	/**
+	 * Returns the internal graph identity of the node a record represents. Unlike
+	 * {@link #getNodeIdFromRecord}, this never falls back to an ordinary {@code id}
+	 * property, so distinct nodes sharing a property value are not conflated.
+	 * @param record the record
+	 * @return the internal node id, or {@literal null} if it cannot be determined
+	 */
+	private Object getInternalNodeId(FalkorDBClient.Record record) {
+		if (record instanceof SimpleRecord) {
+			return ((SimpleRecord) record).internalId;
+		}
+		return extractInternalId(findNodeObject(record));
+	}
+
+	private Object extractInternalId(Object nodeObj) {
+		if (nodeObj == null) {
+			return null;
+		}
+		try {
+			return nodeObj.getClass().getMethod("getId").invoke(nodeObj);
 		}
 		catch (Exception ex) {
 			return null;

@@ -35,8 +35,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.falkordb.core.mapping.DefaultFalkorDBEntityConverter;
 import org.springframework.data.falkordb.core.mapping.DefaultFalkorDBMappingContext;
+import org.springframework.data.falkordb.core.schema.GeneratedValue;
 import org.springframework.data.falkordb.core.schema.Id;
 import org.springframework.data.falkordb.core.schema.Node;
+import org.springframework.data.falkordb.core.schema.Property;
 import org.springframework.data.mapping.model.EntityInstantiators;
 
 /**
@@ -87,22 +89,34 @@ class FalkorDBTemplateUnitTests {
 	static class ManyProperties {
 
 		@Id
+		@GeneratedValue
+		Long internalId;
+
+		@Property("id")
 		String id = "1";
 
+		@Property("zeta")
 		String zeta = "z";
 
+		@Property("alpha")
 		String alpha = "a";
 
+		@Property("mike")
 		String mike = "m";
 
+		@Property("bravo")
 		String bravo = "b";
 
+		@Property("yankee")
 		String yankee = "y";
 
+		@Property("charlie")
 		String charlie = "c";
 
+		@Property("xray")
 		String xray = "x";
 
+		@Property("delta")
 		String delta = "d";
 
 	}

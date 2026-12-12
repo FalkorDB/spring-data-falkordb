@@ -359,8 +359,9 @@ public class FalkorDBTemplate implements FalkorDBOperations {
 			}
 			FalkorDBClient.Record first = records.next();
 			if (records.hasNext()) {
-				int actualSize = 2;
-				for (records.next(); records.hasNext(); records.next()) {
+				int actualSize = 1;
+				while (records.hasNext()) {
+					records.next();
 					actualSize++;
 				}
 				throw new IncorrectResultSizeDataAccessException(

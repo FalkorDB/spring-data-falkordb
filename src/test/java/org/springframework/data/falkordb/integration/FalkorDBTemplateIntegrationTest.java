@@ -38,6 +38,7 @@ import org.springframework.data.falkordb.core.FalkorDBTemplate;
 import org.springframework.data.falkordb.core.mapping.DefaultFalkorDBEntityConverter;
 import org.springframework.data.falkordb.core.mapping.DefaultFalkorDBMappingContext;
 import org.springframework.data.falkordb.core.schema.Node;
+import org.springframework.data.falkordb.core.schema.Property;
 import org.springframework.data.falkordb.core.schema.Relationship;
 import org.springframework.data.mapping.model.EntityInstantiators;
 
@@ -120,6 +121,7 @@ class FalkorDBTemplateIntegrationTest {
 	@Node("CycleNode")
 	static class CycleNode {
 
+		@Property("name")
 		String name;
 
 		@Relationship(value = "NEXT", direction = Relationship.Direction.OUTGOING)
@@ -130,6 +132,7 @@ class FalkorDBTemplateIntegrationTest {
 	@Node("SortNode")
 	static class SortNode {
 
+		@Property("name")
 		String name;
 
 	}
