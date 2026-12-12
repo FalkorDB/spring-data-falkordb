@@ -29,7 +29,9 @@ Spring Data FalkorDB provides JPA-style object-graph mapping for [FalkorDB](http
 
 For Spring Boot 3.x applications, use the Spring Boot Starter for automatic configuration:
 
-Starting with `1.0.9`, the Spring Boot starter and core library are released together to Maven Central. Use the stable `1.0.x` line for Spring Boot 3.5 and Spring Data 3.5 rather than the historical `8.0.0-RC*` prereleases.
+Starting with `1.0.9`, the Spring Boot starter and core library are released together to Maven Central. Use the stable `1.x` line for Spring Boot 3.5 and Spring Data 3.5 rather than the historical `8.0.0-RC*` prereleases.
+
+> **Upgrading to 1.1.0:** `FalkorDBTemplate#queryForObject` and single-result repository methods now throw `IncorrectResultSizeDataAccessException` when a query returns more than one record, instead of silently returning the first one. Sort properties passed via `Sort`/`Pageable` are now escaped as identifiers, so values such as `Sort.by("toLower(n.name)")` are treated as property names, not Cypher expressions.
 
 #### Maven
 
@@ -37,7 +39,7 @@ Starting with `1.0.9`, the Spring Boot starter and core library are released tog
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-boot-starter-data-falkordb</artifactId>
-    <version>1.0.9</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 
@@ -45,7 +47,7 @@ Starting with `1.0.9`, the Spring Boot starter and core library are released tog
 
 ```gradle
 dependencies {
-    implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.0.9'
+    implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.1.0'
 }
 ```
 
@@ -78,7 +80,7 @@ For non-Boot Spring applications, add the core library:
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-data-falkordb</artifactId>
-    <version>1.0.9</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 
@@ -86,7 +88,7 @@ For non-Boot Spring applications, add the core library:
 
 ```gradle
 dependencies {
-    implementation 'com.falkordb:spring-data-falkordb:1.0.9'
+    implementation 'com.falkordb:spring-data-falkordb:1.1.0'
 }
 ```
 

@@ -13,13 +13,13 @@ only FalkorDB dependency needed in a Spring Boot application.
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-boot-starter-data-falkordb</artifactId>
-    <version>1.0.9</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 
 **Gradle:**
 ```gradle
-implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.0.9'
+implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.1.0'
 ```
 
 ### 2. Configure Application Properties
