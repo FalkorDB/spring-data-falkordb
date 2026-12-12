@@ -147,7 +147,9 @@ public interface FalkorDBOperations {
 	 * @param cypher the Cypher query
 	 * @param parameters the query parameters
 	 * @param clazz the expected result type
-	 * @return the query result
+	 * @return the query result, empty if the query returned no records
+	 * @throws org.springframework.dao.IncorrectResultSizeDataAccessException if the query
+	 * returned more than one record
 	 */
 	<T> Optional<T> queryForObject(String cypher, java.util.Map<String, Object> parameters, Class<T> clazz);
 

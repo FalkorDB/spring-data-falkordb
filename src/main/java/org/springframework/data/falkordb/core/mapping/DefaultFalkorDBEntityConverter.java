@@ -27,6 +27,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -66,6 +67,14 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	 * Optional FalkorDB client for relationship loading.
 	 */
 	private FalkorDBClient falkorDBClient;
+
+	/**
+	 * Entities already materialized during the current top-level {@link #read} call,
+	 * keyed by entity type and node id. Used to stop eager relationship loading from
+	 * traversing nodes that were already visited (cycles or nodes reachable through
+	 * several paths), which would otherwise recurse without bound.
+	 */
+	private final ThreadLocal<Map<List<Object>, Object>> entitiesInCurrentRead = new ThreadLocal<>();
 
 	/**
 	 * Creates a new {@link DefaultFalkorDBEntityConverter}.
@@ -115,7 +124,18 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		FalkorDBPersistentEntity<R> entity = (FalkorDBPersistentEntity<R>) this.mappingContext
 			.getRequiredPersistentEntity(typeInfo);
 
-		return read(typeInfo, record, entity);
+		boolean topLevelRead = this.entitiesInCurrentRead.get() == null;
+		if (topLevelRead) {
+			this.entitiesInCurrentRead.set(new HashMap<>());
+		}
+		try {
+			return read(typeInfo, record, entity);
+		}
+		finally {
+			if (topLevelRead) {
+				this.entitiesInCurrentRead.remove();
+			}
+		}
 	}
 
 	private <R> R read(final TypeInformation<? extends R> type, final FalkorDBClient.Record record,
@@ -125,9 +145,21 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 		ParameterValueProvider<FalkorDBPersistentProperty> parameterProvider = new FalkorDBParameterValueProvider(
 				record, (DefaultFalkorDBPersistentEntity<?>) entity);
 
+		Map<List<Object>, Object> visited = this.entitiesInCurrentRead.get();
+		Object nodeId = getNodeIdFromRecord(record);
+		List<Object> visitKey = (visited != null && nodeId != null) ? List.of(entity.getType(), nodeId) : null;
+		if (visitKey != null && visited.containsKey(visitKey)) {
+			@SuppressWarnings("unchecked")
+			R alreadyRead = (R) visited.get(visitKey);
+			return alreadyRead;
+		}
+
 		// Get entity instantiator and create instance
 		EntityInstantiator instantiator = this.entityInstantiators.getInstantiatorFor(entity);
 		R instance = instantiator.createInstance(entity, parameterProvider);
+		if (visitKey != null) {
+			visited.put(visitKey, instance);
+		}
 
 
 		// Set properties on the created instance
@@ -705,8 +737,8 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	private Object saveEntityAndGetId(Object entity, FalkorDBPersistentEntity<?> persistentEntity) {
 		String primaryLabel = getPrimaryLabel(persistentEntity);
 
-		// Convert entity to properties (excluding relationships)
-		Map<String, Object> properties = new HashMap<>();
+		// Convert entity to properties (excluding relationships), keeping declaration order
+		Map<String, Object> properties = new LinkedHashMap<>();
 		PersistentPropertyAccessor<?> accessor = persistentEntity.getPropertyAccessor(entity);
 
 		persistentEntity.doWithProperties((FalkorDBPersistentProperty property) -> {
@@ -751,7 +783,7 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	cypher.append(" ");
 
 	// Separate regular properties from interned properties
-	Map<String, Object> regularParams = new HashMap<>();
+	Map<String, Object> regularParams = new LinkedHashMap<>();
 	List<String> propertyAssignments = new ArrayList<>();
 	
 	for (Map.Entry<String, Object> entry : properties.entrySet()) {
