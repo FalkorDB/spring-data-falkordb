@@ -1073,7 +1073,9 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 	private Object readFromNodeWithId(Object nodeObj, Object nodeId, Class<?> targetType) {
 		try {
 			// Create a simple record wrapper that provides the necessary data
-			SimpleRecord wrapperRecord = new SimpleRecord(nodeObj, nodeId);
+			Map<String, Object> properties = extractPropertiesFromNode(nodeObj);
+			SimpleRecord wrapperRecord = new SimpleRecord((properties != null) ? properties : new HashMap<>(),
+					nodeId);
 			return read(targetType, wrapperRecord);
 		}
 		catch (Exception ex) {
@@ -1183,34 +1185,10 @@ public class DefaultFalkorDBEntityConverter implements FalkorDBEntityConverter {
 			this.nodeId = null;
 		}
 
-		SimpleRecord(Object nodeObj, Object nodeId) {
-			this.data = new HashMap<>();
+		SimpleRecord(Map<String, Object> properties, Object nodeId) {
+			this.data = properties;
 			this.nodeId = nodeId;
 			this.internalId = nodeId;
-			// Try to extract properties from node object
-			try {
-				java.lang.reflect.Method getPropertiesMethod = nodeObj.getClass().getMethod("getProperties");
-				@SuppressWarnings("unchecked")
-				Map<String, Object> properties = (Map<String, Object>) getPropertiesMethod.invoke(nodeObj);
-				if (properties != null) {
-					for (Map.Entry<String, Object> entry : properties.entrySet()) {
-						Object value = entry.getValue();
-						if (value != null) {
-							// Extract value from Property wrapper
-							try {
-								java.lang.reflect.Method getValueMethod = value.getClass().getMethod("getValue");
-								data.put(entry.getKey(), getValueMethod.invoke(value));
-							}
-							catch (Exception e) {
-								data.put(entry.getKey(), value);
-							}
-						}
-					}
-				}
-			}
-			catch (Exception ex) {
-				// Failed to extract properties
-			}
 		}
 
 		@Override

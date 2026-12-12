@@ -85,6 +85,7 @@ class FalkorDBTemplateIntegrationTest {
 		CycleNode a = nodes.get(0);
 		assertThat(a.name).isEqualTo("a");
 		assertThat(a.next).isNotNull().isNotSameAs(a);
+		assertThat(a.next.name).isEqualTo("b");
 		assertThat(a.next.next).isSameAs(a);
 	}
 
