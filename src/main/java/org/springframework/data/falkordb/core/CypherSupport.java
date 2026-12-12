@@ -22,6 +22,7 @@
 package org.springframework.data.falkordb.core;
 
 import java.util.Arrays;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Sort;
@@ -34,6 +35,8 @@ import org.springframework.util.Assert;
  * @since 1.0
  */
 public final class CypherSupport {
+
+	private static final Pattern SIMPLE_IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 
 	private CypherSupport() {
 	}
@@ -55,12 +58,13 @@ public final class CypherSupport {
 	 * clause (without the keyword). Each sort property is treated as a (possibly dotted)
 	 * property path on {@code alias} and every segment is escaped, so sort input coming
 	 * from untrusted sources (e.g. HTTP request parameters) cannot inject Cypher.
-	 * @param alias the variable the properties belong to
+	 * @param alias the variable the properties belong to, must be a simple identifier
 	 * @param sort the sort to render
 	 * @return the rendered sort items, empty if {@code sort} is unsorted
 	 */
 	public static String renderSortItems(String alias, Sort sort) {
-		Assert.hasText(alias, "Alias must not be null or empty");
+		Assert.isTrue(alias != null && SIMPLE_IDENTIFIER.matcher(alias).matches(),
+				() -> "Alias must be a simple identifier but was: " + alias);
 		Assert.notNull(sort, "Sort must not be null");
 		return sort.stream()
 			.map(order -> alias + "." + renderPropertyPath(order.getProperty()) + " " + order.getDirection().name())

@@ -77,6 +77,8 @@ class FalkorDBTemplateUnitTests {
 	void sortPathSegmentsShouldBeEscapedIndividually() {
 		assertThat(CypherSupport.renderSortItems("n", Sort.by("address.city"))).isEqualTo("n.`address`.`city` ASC");
 		assertThatIllegalArgumentException().isThrownBy(() -> CypherSupport.renderSortItems("n", Sort.by("a..b")));
+		assertThatIllegalArgumentException()
+			.isThrownBy(() -> CypherSupport.renderSortItems("n) DETACH DELETE n //", Sort.by("name")));
 	}
 
 	private static FalkorDBTemplate createTemplate(FalkorDBClient client) {
