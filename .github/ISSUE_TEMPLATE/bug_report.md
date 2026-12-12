@@ -24,7 +24,7 @@ A clear and concise description of what you expected to happen.
 A clear and concise description of what actually happened.
 
 ## 📊 Environment
-- **Spring Data FalkorDB version**: [e.g., 2.0.0]
+- **Spring Data FalkorDB version**: [e.g., 1.2.0]
 - **FalkorDB version**: [e.g., latest, v4.0.9]
 - **Java version**: [e.g., OpenJDK 17]
 - **Spring Boot version** (if applicable): [e.g., 3.2.0]

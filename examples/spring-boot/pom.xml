@@ -18,7 +18,7 @@
 
     <properties>
         <java.version>17</java.version>
-        <falkordb.version>2.0.0</falkordb.version>
+        <falkordb.version>1.2.0</falkordb.version>
     </properties>
 
     <dependencies>
