@@ -5,6 +5,7 @@
 package org.springframework.data.falkordb.integration;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.falkordb.core.schema.GeneratedValue;
 import org.springframework.data.falkordb.core.schema.Node;
 import org.springframework.data.falkordb.security.annotation.RowLevelSecurity;
 
@@ -16,6 +17,7 @@ import org.springframework.data.falkordb.security.annotation.RowLevelSecurity;
 public class RlsDocument {
 
 	@Id
+	@GeneratedValue
 	private Long id;
 
 	private String title;

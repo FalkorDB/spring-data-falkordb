@@ -94,7 +94,8 @@ public class FalkorDBPartTreeQuery implements RepositoryQuery {
 		CypherQuery cypherQuery = queryCreator.createQuery(sort, values);
 
 		// Execute the generated query
-		Class<?> domainType = this.queryMethod.getResultProcessor().getReturnedType().getDomainType();
+		Class<?> typeToRead = this.queryMethod.getTypeToRead();
+		Class<?> domainType = this.queryMethod.getRepositoryDomainType();
 
 		if (this.partTree.isDelete()) {
 			// Handle delete queries
@@ -114,11 +115,11 @@ public class FalkorDBPartTreeQuery implements RepositoryQuery {
 		}
 		else if (this.queryMethod.isCollectionQuery()) {
 			// Handle collection returns (findBy...)
-			return this.operations.query(cypherQuery.getQuery(), cypherQuery.getParameters(), domainType);
+			return this.operations.query(cypherQuery.getQuery(), cypherQuery.getParameters(), typeToRead, domainType);
 		}
 		else {
 			// Handle single entity returns (findOneBy...)
-			return this.operations.queryForObject(cypherQuery.getQuery(), cypherQuery.getParameters(), domainType)
+			return this.operations.queryForObject(cypherQuery.getQuery(), cypherQuery.getParameters(), typeToRead, domainType)
 				.orElse(null);
 		}
 	}
