@@ -48,13 +48,21 @@ jobs:
       
       - name: Build and Deploy to Maven Repository
         run: |
+          CORE_VERSION="$(./mvnw -q -DforceStdout help:evaluate -Dexpression=project.version)"
+          SNAPSHOT_VERSION="${CORE_VERSION%-SNAPSHOT}-SNAPSHOT"
+          ./mvnw -B versions:set -DnewVersion="$SNAPSHOT_VERSION" -DgenerateBackupPoms=false
+          ./mvnw -B -f spring-boot-starter-data-falkordb/pom.xml versions:set \
+            -DnewVersion="$SNAPSHOT_VERSION" -DgenerateBackupPoms=false
           ./mvnw -DskipTests -Dgpg.skip=true clean deploy -U -B -Dcheckstyle.skip=true
+          ./mvnw -f spring-boot-starter-data-falkordb/pom.xml \
+            -DskipTests -Dgpg.skip=true clean deploy -U -B
           echo "### Publish Summary :package:" >> $GITHUB_STEP_SUMMARY
-          echo "Successfully published artifacts to Maven Central!" >> $GITHUB_STEP_SUMMARY
-          echo "- Version: 1.0.0-SNAPSHOT" >> $GITHUB_STEP_SUMMARY
-          echo "- Branch: ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "Successfully published snapshots for the core library and Spring Boot starter." >> $GITHUB_STEP_SUMMARY
+          echo "- Version: $SNAPSHOT_VERSION" >> $GITHUB_STEP_SUMMARY
+          echo "- Branch: $BRANCH_NAME" >> $GITHUB_STEP_SUMMARY
         env:
           SDF_FALKORDB_VERSION: latest
+          BRANCH_NAME: ${{ github.ref_name }}
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
       
@@ -66,4 +74,6 @@ jobs:
           path: |
             target/*.jar
             target/*.pom
+            spring-boot-starter-data-falkordb/target/*.jar
+            spring-boot-starter-data-falkordb/target/*.pom
           retention-days: 30

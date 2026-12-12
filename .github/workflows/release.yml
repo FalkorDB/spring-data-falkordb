@@ -8,12 +8,15 @@ on:
       version:
         description: 'Release version'
         required: true
-        default: '1.0.0'
+        default: '1.0.9'
 
 jobs:
   release:
     name: Release to Maven Central
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
     
     steps:
     - name: Checkout code
@@ -42,19 +45,34 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y redis-tools
         
-    - name: Get version from tag
+    - name: Determine release version
       id: get_version
+      env:
+        DISPATCH_VERSION: ${{ inputs.version }}
       run: |
-        realversion="${GITHUB_REF/refs\/tags\/}"
-        realversion="${realversion//v/}"
-        echo "VERSION=$realversion" >> $GITHUB_OUTPUT
+        set -euo pipefail
+        if [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+          version="${GITHUB_REF_NAME#v}"
+        else
+          version="$DISPATCH_VERSION"
+        fi
+        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ || "$version" == *-SNAPSHOT ]]; then
+          echo "Invalid release version: $version" >&2
+          exit 1
+        fi
+        echo "VERSION=$version" >> "$GITHUB_OUTPUT"
         
     - name: Update version in POM
-      if: github.event_name == 'release'
-      run: ./mvnw versions:set -DnewVersion=${{ steps.get_version.outputs.VERSION }}
+      env:
+        RELEASE_VERSION: ${{ steps.get_version.outputs.VERSION }}
+      run: |
+        ./mvnw -B versions:set -DnewVersion="$RELEASE_VERSION" \
+          -DgenerateBackupPoms=false
+        ./mvnw -B -f spring-boot-starter-data-falkordb/pom.xml versions:set \
+          -DnewVersion="$RELEASE_VERSION" -DgenerateBackupPoms=false
       
     - name: Import GPG key
-      if: github.event_name == 'release'  
+      if: github.event_name == 'release'
       uses: crazy-max/ghaction-import-gpg@v6
       with:
         gpg_private_key: ${{ secrets.OSSH_GPG_SECRET_KEY }}
@@ -69,10 +87,10 @@ jobs:
         echo "FalkorDB is ready"
         
     - name: Run full test suite
-      run: ./mvnw clean verify -B -Dcheckstyle.skip=true
+      run: ./mvnw clean install -B -Dcheckstyle.skip=true
       env:
         MAVEN_OPTS: -Xmx1024m
-        
+
     - name: Build and deploy to Maven Central
       if: github.event_name == 'release'
       run: |
@@ -83,7 +101,32 @@ jobs:
         MAVEN_CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
         MAVEN_CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
         MAVEN_GPG_PASSPHRASE: ${{ secrets.OSSH_GPG_SECRET_KEY_PASSWORD }}
+
+    - name: Deploy Spring Boot starter to Maven Central
+      if: github.event_name == 'release'
+      run: |
+        ./mvnw --no-transfer-progress --batch-mode \
+          -f spring-boot-starter-data-falkordb/pom.xml clean deploy -P release
+      env:
+        MAVEN_CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+        MAVEN_CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+        MAVEN_GPG_PASSPHRASE: ${{ secrets.OSSH_GPG_SECRET_KEY_PASSWORD }}
+
+    - name: Verify published installation from Maven Central
+      if: github.event_name == 'release'
+      env:
+        RELEASE_VERSION: ${{ steps.get_version.outputs.VERSION }}
+      run: |
+        ./mvnw -B \
+          -s examples/spring-boot/settings-central.xml \
+          -f examples/spring-boot/pom.xml \
+          -Dmaven.repo.local="$RUNNER_TEMP/maven-central-only" \
+          -Dfalkordb.version="$RELEASE_VERSION" \
+          clean verify
         
     - name: Build artifacts for workflow dispatch
       if: github.event_name == 'workflow_dispatch'
-      run: ./mvnw clean package -DskipTests -B -P release
+      run: |
+        ./mvnw -B clean verify -P release -DskipTests -Dgpg.skip=true
+        ./mvnw -B -f spring-boot-starter-data-falkordb/pom.xml \
+          clean verify -P release -DskipTests -Dgpg.skip=true

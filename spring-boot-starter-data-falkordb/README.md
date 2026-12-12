@@ -1,6 +1,8 @@
 # Spring Boot Starter for Spring Data FalkorDB
 
 This starter provides auto-configuration for Spring Data FalkorDB in Spring Boot applications.
+It brings in `spring-data-falkordb` and JFalkorDB transitively, so the starter is the
+only FalkorDB dependency needed in a Spring Boot application.
 
 ## Quick Start
 
@@ -11,13 +13,13 @@ This starter provides auto-configuration for Spring Data FalkorDB in Spring Boot
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-boot-starter-data-falkordb</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.9</version>
 </dependency>
 ```
 
 **Gradle:**
 ```gradle
-implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.0.0-SNAPSHOT'
+implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.0.9'
 ```
 
 ### 2. Configure Application Properties
@@ -182,7 +184,7 @@ public class CustomFalkorDBConfig {
 
 ## Examples
 
-See the [examples directory](../examples) for complete sample applications.
+See the [Spring Boot installation sample](../examples/spring-boot).
 
 ## License
 

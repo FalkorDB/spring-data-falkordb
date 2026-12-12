@@ -49,13 +49,19 @@ jobs:
       
       - name: Build with Maven
         run: |
-          ./mvnw clean verify -U -B -Dcheckstyle.skip=true -Dlicense.skip=true -Dmaven.javadoc.skip=true
+          ./mvnw clean install -U -B -Dcheckstyle.skip=true -Dlicense.skip=true -Dmaven.javadoc.skip=true
           echo "### Build Summary :rocket:" >> $GITHUB_STEP_SUMMARY
           echo "Build completed successfully!" >> $GITHUB_STEP_SUMMARY
           echo "- Java Version: 17" >> $GITHUB_STEP_SUMMARY
           echo "- FalkorDB Version: latest" >> $GITHUB_STEP_SUMMARY
         env:
           SDF_FALKORDB_VERSION: latest
+
+      - name: Build Spring Boot starter
+        run: ./mvnw -f spring-boot-starter-data-falkordb/pom.xml clean install -B
+
+      - name: Run Spring Boot installation smoke test
+        run: ./mvnw -f examples/spring-boot/pom.xml clean verify -B
       
       - name: Upload Test Results
         if: always()

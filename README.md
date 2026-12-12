@@ -29,13 +29,15 @@ Spring Data FalkorDB provides JPA-style object-graph mapping for [FalkorDB](http
 
 For Spring Boot 3.x applications, use the Spring Boot Starter for automatic configuration:
 
+Starting with `1.0.9`, the Spring Boot starter and core library are released together to Maven Central. Use the stable `1.0.x` line for Spring Boot 3.5 and Spring Data 3.5 rather than the historical `8.0.0-RC*` prereleases.
+
 #### Maven
 
 ```xml
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-boot-starter-data-falkordb</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.9</version>
 </dependency>
 ```
 
@@ -43,7 +45,7 @@ For Spring Boot 3.x applications, use the Spring Boot Starter for automatic conf
 
 ```gradle
 dependencies {
-    implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.0.0-SNAPSHOT'
+    implementation 'com.falkordb:spring-boot-starter-data-falkordb:1.0.9'
 }
 ```
 
@@ -68,7 +70,7 @@ With the starter, all beans are auto-configured, and you can start using reposit
 
 ### Standalone Spring (Manual Configuration)
 
-For non-Boot Spring applications, add the core dependencies:
+For non-Boot Spring applications, add the core library:
 
 #### Maven
 
@@ -76,13 +78,7 @@ For non-Boot Spring applications, add the core dependencies:
 <dependency>
     <groupId>com.falkordb</groupId>
     <artifactId>spring-data-falkordb</artifactId>
-    <version>8.0.0-RC3</version>
-</dependency>
-
-<dependency>
-    <groupId>com.falkordb</groupId>
-    <artifactId>jfalkordb</artifactId>
-    <version>0.5.1</version>
+    <version>1.0.9</version>
 </dependency>
 ```
 
@@ -90,10 +86,11 @@ For non-Boot Spring applications, add the core dependencies:
 
 ```gradle
 dependencies {
-    implementation 'com.falkordb:spring-data-falkordb:8.0.0-RC3'
-    implementation 'com.falkordb:jfalkordb:0.5.1'
+    implementation 'com.falkordb:spring-data-falkordb:1.0.9'
 }
 ```
+
+The core library brings JFalkorDB transitively, so a separate JFalkorDB dependency is not needed. A runnable Spring Boot installation sample is available in [`examples/spring-boot`](examples/spring-boot).
 
 ## 🔐 RBAC / Security (Experimental)
 
