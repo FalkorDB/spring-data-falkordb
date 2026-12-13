@@ -1,11 +1,11 @@
 Spring Data FalkorDB
 Copyright (c) 2024-2025 FalkorDB Ltd.
 
-This project is licensed under the MIT License.
+This project is licensed under the Apache License, Version 2.0.
 See LICENSE.txt for full license text.
 
 This project was adapted from Spring Data Neo4j (Copyright 2011-2021 the original authors),
-licensed under Apache License 2.0, and substantially modified for FalkorDB integration.
+licensed under the Apache License, Version 2.0, and substantially modified for FalkorDB integration.
 
 
 
