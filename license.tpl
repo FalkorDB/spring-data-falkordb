@@ -1,4 +1,4 @@
-Copyright (c) 2023-2024 FalkorDB Ltd.
+Copyright (c) 2025-2026 FalkorDB Ltd.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
