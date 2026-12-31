@@ -70,20 +70,25 @@ public class FalkorDBAutoConfiguration {
 		String host = (uri.getHost() != null) ? uri.getHost() : "localhost";
 		int port = (uri.getPort() != -1) ? uri.getPort() : 6379;
 
+		String username = properties.getUsername();
+		String password = properties.getPassword();
+
 		String userInfo = uri.getUserInfo();
-		if (userInfo != null && !userInfo.isBlank()) {
-			String username;
-			String password = "";
+		if ((username == null || username.isBlank()) && userInfo != null && !userInfo.isBlank()) {
 			int idx = userInfo.indexOf(':');
 			if (idx >= 0) {
 				username = userInfo.substring(0, idx);
-				password = userInfo.substring(idx + 1);
+				if (password == null) {
+					password = userInfo.substring(idx + 1);
+				}
 			}
 			else {
 				username = userInfo;
 			}
+		}
 
-			return new DriverImpl(host, port, username, password);
+		if (username != null && !username.isBlank()) {
+			return new DriverImpl(host, port, username, password != null ? password : "");
 		}
 
 		return new DriverImpl(host, port);

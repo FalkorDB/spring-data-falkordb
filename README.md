@@ -18,7 +18,6 @@ Spring Data FalkorDB provides JPA-style object-graph mapping for [FalkorDB](http
 - **📝 Custom Queries**: Write Cypher queries with `@Query` annotation and named parameters
 - **⚙️ Auto-Configuration**: Enable repositories with `@EnableFalkorDBRepositories`
 - **🔗 Object-Graph Mapping**: Automatic conversion between Java objects and FalkorDB graph structures
-- **💳 Transaction Support**: Built on Spring's robust transaction management
 - **⚡ High Performance**: Leverages FalkorDB's speed with the official JFalkorDB Java client
 - **🌐 RESP Protocol**: Uses the reliable RESP protocol for communication
 - **🔐 RBAC (Experimental)**: Optional security-aware repositories with `@Secured` and row-level filtering
@@ -1033,10 +1032,13 @@ To verify everything is working correctly:
 ### 🚧 **In Progress**
 - 🔄 `@Relationship` annotation automatic relationship persistence
 - 🔄 Entity converter with automatic relationship traversal
-- 🔄 Full transaction support integration
+
+### ⏸️ **Deferred / not supported yet**
+- ⏸️ **Reactive repositories** — deferred until JFalkorDB exposes a genuinely non-blocking transport ([jfalkordb#400](https://github.com/FalkorDB/jfalkordb/issues/400)). Do not wrap blocking driver calls in `Mono`/`Flux`.
+- ⏸️ **`PlatformTransactionManager` / multi-statement transactions** — there is no `FalkorDBTransactionManager`. Repository methods may still use Spring's `@Transactional` for interceptor participation, but FalkorDB does not provide multi-query atomic commit/rollback through this project today.
+- ⏸️ **Derived query methods returning `Page<T>`** — use `FalkorDBRepository.findAll(Pageable)` (or return `List` from derived finders). Full pageable derived-query execution is not implemented yet.
 
 ### 📋 **Planned**
-- 🎯 Reactive programming support (WebFlux)
 - 🎯 Query by Example functionality
 - 🎯 Auditing support (`@CreatedDate`, `@LastModifiedDate`)
 - 🎯 Advanced relationship mapping automation
@@ -1081,19 +1083,11 @@ public class FalkorDBConfig {
 }
 ```
 
-### Transaction Configuration
+### Transactions (current limitations)
 
-```java
-@Configuration
-@EnableTransactionManagement
-public class FalkorDBTransactionConfig {
+Spring Data FalkorDB does **not** ship a `PlatformTransactionManager` (there is no `FalkorDBTransactionManager` class). You can annotate service/repository methods with `@Transactional` where Spring's infrastructure is present, but that does **not** give multi-statement atomic graph transactions against FalkorDB.
 
-    @Bean
-    public FalkorDBTransactionManager transactionManager(FalkorDBClient client) {
-        return new FalkorDBTransactionManager(client);
-    }
-}
-```
+Prefer single Cypher statements (or explicit compensating logic) for consistency until a real transaction manager is implemented.
 
 ## 🐛 Troubleshooting
 
@@ -1141,11 +1135,24 @@ We welcome contributions! Here's how you can help:
 
 ### Development Setup
 
+The repository contains two independently versioned Maven projects that share the same release tag:
+
+- root `pom.xml` → `com.falkordb:spring-data-falkordb` (core library)
+- `spring-boot-starter-data-falkordb/pom.xml` → `com.falkordb:spring-boot-starter-data-falkordb`
+
 ```bash
 git clone https://github.com/falkordb/spring-data-falkordb.git
 cd spring-data-falkordb
-mvn clean compile
-mvn test
+
+# Core library
+./mvnw clean install -DskipTests
+./mvnw test
+
+# Spring Boot starter (depends on the core artifact installed above)
+./mvnw -f spring-boot-starter-data-falkordb/pom.xml clean test
+
+# Optional Boot installation smoke sample
+./mvnw -f examples/spring-boot/pom.xml clean verify
 ```
 
 ### CI/CD
@@ -1164,8 +1171,9 @@ See [ci/README.md](ci/README.md) for detailed CI/CD documentation.
 ### Areas Needing Help
 
 - [ ] Query method parsing and generation
-- [ ] Spring Boot auto-configuration
-- [ ] Reactive programming support
+- [ ] Spring Boot auto-configuration hardening and tests
+- [ ] Reactive programming support (blocked on non-blocking JFalkorDB I/O)
+- [ ] `PlatformTransactionManager` for FalkorDB
 - [ ] Performance benchmarking
 - [ ] Documentation and examples
 
