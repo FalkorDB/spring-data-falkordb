@@ -31,7 +31,7 @@ import com.falkordb.Driver;
 import com.falkordb.impl.api.DriverImpl;
 
 /**
- * Tests for {@link FalkorDBAutoConfiguration}.
+ * Tests for {@link FalkorDBAutoConfiguration} and {@link FalkorDBConnectionSettings}.
  *
  * @author Shahar Biron
  */
@@ -56,11 +56,14 @@ class FalkorDBAutoConfigurationTests {
 	}
 
 	@Test
-	void failsFastWhenDatabaseMissingBecausePropertyIsRequired() {
-		// FalkorDBProperties.database is @NotBlank; with validation on the classpath the
-		// application context fails rather than starting without a client/template.
+	void failsFastWhenDatabaseMissingWithoutRelyingOnBeanValidation() {
+		// Enforced in FalkorDBAutoConfiguration.falkorDBClient so starter-only
+		// classpaths (no spring-boot-starter-validation) still fail fast.
 		this.contextRunner.withPropertyValues("spring.data.falkordb.uri=falkordb://127.0.0.1:6379")
-				.run(context -> assertThat(context).hasFailed());
+				.run(context -> {
+					assertThat(context).hasFailed();
+					assertThat(context.getStartupFailure()).hasMessageContaining("spring.data.falkordb.database");
+				});
 	}
 
 	@Test
@@ -83,6 +86,44 @@ class FalkorDBAutoConfigurationTests {
 					assertThat(context.getBean(FalkorDBProperties.class).getUsername()).isEqualTo("alice");
 					assertThat(context.getBean(FalkorDBProperties.class).getPassword()).isEqualTo("secret");
 				});
+	}
+
+	@Test
+	void usernamePropertyOverrideKeepsUriPassword() {
+		FalkorDBProperties properties = new FalkorDBProperties();
+		properties.setUri("falkordb://alice:secret@localhost:6379");
+		properties.setUsername("bob");
+
+		FalkorDBConnectionSettings settings = FalkorDBConnectionSettings.from(properties);
+
+		assertThat(settings.authenticated()).isTrue();
+		assertThat(settings.username()).isEqualTo("bob");
+		assertThat(settings.password()).isEqualTo("secret");
+	}
+
+	@Test
+	void passwordOnlyUsesDefaultAclUser() {
+		FalkorDBProperties properties = new FalkorDBProperties();
+		properties.setUri("falkordb://localhost:6379");
+		properties.setPassword("requirepass-secret");
+
+		FalkorDBConnectionSettings settings = FalkorDBConnectionSettings.from(properties);
+
+		assertThat(settings.authenticated()).isTrue();
+		assertThat(settings.username()).isEqualTo(FalkorDBConnectionSettings.DEFAULT_ACL_USERNAME);
+		assertThat(settings.password()).isEqualTo("requirepass-secret");
+	}
+
+	@Test
+	void passwordPropertyOverrideKeepsUriUsername() {
+		FalkorDBProperties properties = new FalkorDBProperties();
+		properties.setUri("falkordb://alice:from-uri@localhost:6379");
+		properties.setPassword("from-property");
+
+		FalkorDBConnectionSettings settings = FalkorDBConnectionSettings.from(properties);
+
+		assertThat(settings.username()).isEqualTo("alice");
+		assertThat(settings.password()).isEqualTo("from-property");
 	}
 
 	@Configuration(proxyBeanMethods = false)

@@ -43,7 +43,7 @@ spring:
 
 #### Authenticated connection
 
-If your FalkorDB endpoint requires authentication (ACL username + password), either include credentials in the URI or set dedicated properties (property values override URI userinfo when both are present):
+If your FalkorDB endpoint requires authentication, either include credentials in the URI or set dedicated properties. Each property overrides only its matching URI field (username and password are independent). Password-only setups (Redis/FalkorDB `requirepass`) use ACL user `default`:
 
 ```properties
 # Option A: credentials in the URI
@@ -53,6 +53,11 @@ spring.data.falkordb.database=my-graph-db
 # Option B: dedicated properties
 spring.data.falkordb.uri=falkordb://localhost:6379
 spring.data.falkordb.username=username
+spring.data.falkordb.password=password
+spring.data.falkordb.database=my-graph-db
+
+# Option C: password only (ACL user "default")
+spring.data.falkordb.uri=falkordb://localhost:6379
 spring.data.falkordb.password=password
 spring.data.falkordb.database=my-graph-db
 ```
@@ -141,7 +146,7 @@ public class PersonController {
 | `spring.data.falkordb.password` | Optional password | - |
 | `spring.data.falkordb.repositories.enabled` | Enable/disable repository auto-configuration | `true` |
 
-Without `spring.data.falkordb.database`, a `Driver` bean is still created but `FalkorDBClient` and `FalkorDBTemplate` are not. Reactive repositories are **not** supported (blocking JFalkorDB transport).
+Without `spring.data.falkordb.database`, auto-configuration fails fast when creating `FalkorDBClient` (Bean Validation is not required). Reactive repositories are **not** supported (blocking JFalkorDB transport).
 
 ## RBAC / Security (Optional)
 

@@ -1,29 +1,24 @@
 package org.springframework.boot.autoconfigure.data.falkordb;
 
-import jakarta.validation.constraints.NotBlank;
-
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.validation.annotation.Validated;
 
 /**
  * Configuration properties for FalkorDB.
  *
  * <p>
  * {@code spring.data.falkordb.database} is required. Without it the auto-configuration
- * still creates a {@link com.falkordb.Driver}, but does not create
- * {@link org.springframework.data.falkordb.core.FalkorDBClient} /
- * {@link org.springframework.data.falkordb.core.FalkorDBTemplate}.
+ * fails fast when creating {@link org.springframework.data.falkordb.core.FalkorDBClient}
+ * (Bean Validation is not required).
  *
  * <p>
  * Credentials may be supplied either in the URI
  * ({@code falkordb://user:pass@host:port}) or via the dedicated
- * {@code username}/{@code password} properties (property values win when set).
+ * {@code username}/{@code password} properties (each overrides only its matching URI field). Password-only uses ACL user {@code default}.
  *
  * @author Shahar Biron
  * @since 1.0
  */
 @ConfigurationProperties(prefix = "spring.data.falkordb")
-@Validated
 public class FalkorDBProperties {
 
 	/**
@@ -35,7 +30,6 @@ public class FalkorDBProperties {
 	/**
 	 * FalkorDB database/graph name (required for client and template beans).
 	 */
-	@NotBlank(message = "spring.data.falkordb.database must be configured")
 	private String database;
 
 	/**
