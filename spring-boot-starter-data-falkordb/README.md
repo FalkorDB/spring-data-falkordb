@@ -43,21 +43,28 @@ spring:
 
 #### Authenticated connection
 
-If your FalkorDB endpoint requires authentication (ACL username + password), include credentials in the URI:
+If your FalkorDB endpoint requires authentication, either include credentials in the URI or set dedicated properties. Each property overrides only its matching URI field (username and password are independent). Password-only setups (Redis/FalkorDB `requirepass`) use ACL user `default`:
 
 ```properties
+# Option A: credentials in the URI
 spring.data.falkordb.uri=falkordb://username:password@localhost:6379
 spring.data.falkordb.database=my-graph-db
-```
 
-You can also use the `redis://` scheme:
+# Option B: dedicated properties
+spring.data.falkordb.uri=falkordb://localhost:6379
+spring.data.falkordb.username=username
+spring.data.falkordb.password=password
+spring.data.falkordb.database=my-graph-db
 
-```properties
-spring.data.falkordb.uri=redis://username:password@localhost:6379
+# Option C: password only (ACL user "default")
+spring.data.falkordb.uri=falkordb://localhost:6379
+spring.data.falkordb.password=password
 spring.data.falkordb.database=my-graph-db
 ```
 
-Percent-encode special characters in the credentials (for example, `@` as `%40` and `/` as `%2F`). Use an ACL username without `:`: the starter treats the first colon as the separator even if it was percent-encoded.
+You can also use the `redis://` scheme in the URI.
+
+Percent-encode special characters in URI credentials (for example, `@` as `%40` and `/` as `%2F`). Use an ACL username without `:` when embedding credentials in the URI: the starter treats the first colon as the separator.
 
 Do not hardcode real credentials in `application.properties` or commit them to source control. Supply the connection URI through an environment variable or your secrets manager:
 
@@ -133,9 +140,13 @@ public class PersonController {
 
 | Property | Description | Default |
 |----------|-------------|---------|
-| `spring.data.falkordb.uri` | FalkorDB server URI (format: `falkordb://[username:password@]host:port` or `redis://[username:password@]host:port`) | `falkordb://localhost:6379` |
-| `spring.data.falkordb.database` | Database/graph name **(required)** | - |
+| `spring.data.falkordb.uri` | FalkorDB server URI (`falkordb://`, `redis://`, or scheme-less `host:port`) | `falkordb://localhost:6379` |
+| `spring.data.falkordb.database` | Database/graph name **(required for client/template beans)** | - |
+| `spring.data.falkordb.username` | Optional ACL username (overrides username in URI when set) | - |
+| `spring.data.falkordb.password` | Optional password | - |
 | `spring.data.falkordb.repositories.enabled` | Enable/disable repository auto-configuration | `true` |
+
+Without `spring.data.falkordb.database`, auto-configuration fails fast when creating `FalkorDBClient` (Bean Validation is not required). Reactive repositories are **not** supported (blocking JFalkorDB transport).
 
 ## RBAC / Security (Optional)
 
